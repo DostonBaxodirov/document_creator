@@ -75,6 +75,7 @@ func run() error {
 	billing := storage.NewBillingRepository(db)
 	stats := storage.NewStatsRepository(db, tz.Tashkent)
 	broadcasts := storage.NewBroadcastRepository(db)
+	feedback := storage.NewFeedbackRepository(db)
 
 	// 4. AI klient va fayl generatorlari: taqdimot — .pptx (shablon asosida),
 	// mustaqil ish, referat va amaliy topshiriq — .docx.
@@ -157,6 +158,7 @@ func run() error {
 		Payment:          cfg.Payment,
 		Referral:         cfg.Referral,
 		Broadcasts:       broadcasts,
+		Feedback:         feedback,
 		Custom:           customTariffs,
 		Stats:            stats,
 		Backup:           backupOpts,

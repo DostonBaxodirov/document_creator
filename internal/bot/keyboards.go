@@ -100,7 +100,10 @@ func retryKeyboard() *tele.ReplyMarkup {
 	return m
 }
 
-func paymentKeyboard() *tele.ReplyMarkup {
+func paymentKeyboard() *tele.ReplyMarkup { return cancelKeyboard() }
+
+// cancelKeyboard yagona «❌ Bekor qilish» tugmasi.
+func cancelKeyboard() *tele.ReplyMarkup {
 	m := &tele.ReplyMarkup{}
 	m.Inline(m.Row(m.Data("❌ Bekor qilish", cbCancel)))
 	return m

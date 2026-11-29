@@ -57,6 +57,9 @@ type Options struct {
 	Referral config.ReferralConfig
 	// Broadcasts — admin e'lonlari ombori (ixtiyoriy). nil bo'lsa, /taklif_elon ishlamaydi.
 	Broadcasts BroadcastStore
+	// Feedback — fikr-mulohaza va murojaatlar ombori (ixtiyoriy; Billing ham
+	// kerak). nil bo'lsa, tayyor fayl ostida fikr va murojaat tugmalari yo'q.
+	Feedback FeedbackStore
 
 	// Custom — AI maxsus dizayn tariflari (config.Tariff* → sozlamalar).
 	// Bo'sh bo'lsa, "✨ Maxsus dizayn" tugmasi ko'rsatilmaydi.
@@ -86,7 +89,8 @@ type Handler struct {
 	stats    StatsStore
 	visits   visitTracker // bugun tashrifi yozilgan foydalanuvchilar
 	bcast    BroadcastStore
-	bcRuns   sync.Map   // e'lon ID -> *broadcastRun (yuborilayotgan e'lonlar)
+	bcRuns   sync.Map // e'lon ID -> *broadcastRun (yuborilayotgan e'lonlar)
+	feedback FeedbackStore
 	backupMu sync.Mutex // bir vaqtda faqat bitta nusxa olinadi
 
 	jobsCtx context.Context // barcha generatsiyalar uchun ota kontekst (to'xtashda bekor qilinadi)
@@ -141,6 +145,7 @@ func NewHandler(jobsCtx context.Context, sessions SessionStore, aiClient generat
 		verifier: opts.Verifier,
 		stats:    opts.Stats,
 		bcast:    opts.Broadcasts,
+		feedback: opts.Feedback,
 		jobsCtx:  jobsCtx,
 		slots:    make(chan struct{}, opts.MaxConcurrentJobs),
 	}
@@ -179,6 +184,8 @@ func (h *Handler) Register(b *tele.Bot) {
 	b.Handle(&tele.Btn{Unique: cbBcStart}, h.onBroadcastStart)
 	b.Handle(&tele.Btn{Unique: cbBcCancel}, h.onBroadcastCancel)
 	b.Handle(&tele.Btn{Unique: cbBcStop}, h.onBroadcastStop)
+	b.Handle(&tele.Btn{Unique: cbFeedback}, h.onFeedback)
+	b.Handle(&tele.Btn{Unique: cbFbReply}, h.onFeedbackReply)
 	b.Handle(&tele.Btn{Unique: cbRestart}, h.onRestart)
 	b.Handle(&tele.Btn{Unique: cbCancel}, h.onCancelButton)
 	b.Handle(&tele.Btn{Unique: cbPayApprove}, h.onPayApprove)

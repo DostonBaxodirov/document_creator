@@ -191,6 +191,7 @@ func (h *Handler) finishWithSuccess(s *storage.Session, chat *tele.Chat, log *za
 	}
 	// Xabar sessiya tozalanishidan oldin tayyorlanadi (buyurtma ma'lumotlari kerak).
 	notice := h.purchaseNotice(ctx, s, out, took, log)
+	orderID := s.OrderID // fikr va murojaat tugmalari uchun (sessiyada tozalanadi)
 
 	now := time.Now().UTC()
 	s.GeneratedCount++
@@ -199,7 +200,7 @@ func (h *Handler) finishWithSuccess(s *storage.Session, chat *tele.Chat, log *za
 		log.Error("failed to save session after success", zap.Error(err))
 	}
 	var doneOpts []any
-	if kb := h.referralKeyboard(); kb != nil {
+	if kb := h.doneKeyboard(orderID); kb != nil {
 		doneOpts = append(doneOpts, kb)
 	}
 	if _, err := h.bot.Send(chat, msgDone, doneOpts...); err != nil {

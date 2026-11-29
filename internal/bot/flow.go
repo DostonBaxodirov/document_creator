@@ -160,6 +160,10 @@ func (h *Handler) onText(c tele.Context) error {
 	if strings.HasPrefix(text, "/") {
 		return c.Send(msgUnknownCommand)
 	}
+	// Murojaat xabariga reply: admin javobi yoki foydalanuvchining davomi.
+	if ok, err := h.tryFeedbackReply(c, text); ok {
+		return err
+	}
 
 	defer h.lock(c.Sender().ID)()
 	ctx, cancel := requestContext()
@@ -190,6 +194,8 @@ func (h *Handler) onText(c tele.Context) error {
 		return h.replyInReview(ctx, c, s)
 	case StateGenerating:
 		return c.Send(msgBusy)
+	case StateFeedback:
+		return h.submitFeedback(ctx, c, s, text)
 	}
 
 	st, ok := steps[state]

@@ -14,7 +14,7 @@ import (
 // aynan takrorlashi kerak. Dastlabki beshtasini goose'gacha Migrate
 // AutoMigrate orqali yaratgan (00001_baseline), qolganlari — keyingi
 // migratsiyalarda qo'shilgan.
-var allModels = []any{&Session{}, &User{}, &Order{}, &Payment{}, &Visit{}, &Referral{}, &Broadcast{}}
+var allModels = []any{&Session{}, &User{}, &Order{}, &Payment{}, &Visit{}, &Referral{}, &Broadcast{}, &FeedbackMessage{}}
 
 // TestMigrateEmptySchema: bo'sh sxemada migratsiyalardan keyin har bir
 // modelning jadvali, barcha ustunlari va GORM nomlari bilan indekslari mavjud.

@@ -66,6 +66,13 @@ type Session struct {
 	// qo'shilsinmi (foydalanuvchi javobi; har bir yangi buyurtmada tozalanadi).
 	// Ustun 00003 migratsiyasida qo'shilgan, shuning uchun jadval oxirida turadi.
 	WithReferences bool `gorm:"not null;default:false"`
+
+	// FeedbackKind va FeedbackOrderID — foydalanuvchi fikr-mulohaza yoki
+	// murojaat yozayotganda (holat await_feedback): xabar turi
+	// (storage.FeedbackKind*) va u qaysi buyurtma haqida. Xabar yuborilgach
+	// tozalanadi. Ustunlar 00004 migratsiyasida qo'shilgan.
+	FeedbackKind    string `gorm:"size:16"`
+	FeedbackOrderID *uint
 }
 
 // SessionRepository sessiyalarni PostgreSQL da saqlaydi.

@@ -15,6 +15,7 @@ const (
 	msgTextOnly       = "✍️ Iltimos, javobni matn ko'rinishida yuboring."
 	msgInternalError  = "😔 Kutilmagan xatolik yuz berdi. Iltimos, birozdan so'ng qayta urinib ko'ring yoki /start bosing."
 	msgStaleButton    = "Bu tugma eskirgan. Yangi buyurtma uchun /start bosing."
+	msgFeedbackBusy   = "Avval joriy buyurtmani yakunlang yoki /cancel bilan bekor qiling, so'ng qayta bosing."
 	msgCancelled      = "❌ Bekor qilindi. Yangi ish uchun /start bosing."
 	msgNothingCancel  = "Bekor qiladigan jarayon yo'q. Yangi ish uchun /start bosing."
 	msgStopping       = "⏹ Generatsiya to'xtatilmoqda..."

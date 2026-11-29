@@ -75,6 +75,13 @@ type BroadcastStore interface {
 	Recipients(ctx context.Context, afterUserID int64, limit int) ([]storage.Recipient, error)
 }
 
+// FeedbackStore — fikr-mulohaza va murojaatlar ombori (internal/storage.FeedbackRepository).
+type FeedbackStore interface {
+	Create(ctx context.Context, m *storage.FeedbackMessage) error
+	Get(ctx context.Context, id uint) (*storage.FeedbackMessage, error)
+	AddReply(ctx context.Context, to *storage.FeedbackMessage, adminID int64, text string) (*storage.FeedbackMessage, error)
+}
+
 // Backuper — bazaning zaxira nusxasini oluvchi (internal/backup.Dumper).
 type Backuper interface {
 	Dump(ctx context.Context, now time.Time) (*backup.File, error)

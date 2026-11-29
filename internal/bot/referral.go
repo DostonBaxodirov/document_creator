@@ -152,17 +152,6 @@ func announcementKeyboard(link string) *tele.ReplyMarkup {
 	return m
 }
 
-// referralKeyboard "🎁 Do'stlarni taklif qilish" tugmasi (taklif tizimi
-// o'chirilgan bo'lsa — nil, tugmasiz xabar).
-func (h *Handler) referralKeyboard() *tele.ReplyMarkup {
-	if !h.referralOn() {
-		return nil
-	}
-	m := &tele.ReplyMarkup{}
-	m.Inline(m.Row(m.Data(referralButton, cbReferral)))
-	return m
-}
-
 // onReferral /taklif buyrug'i va "🎁 Do'stlarni taklif qilish" tugmasi:
 // shaxsiy havola, shartlar va foydalanuvchining takliflari va bonuslari.
 // FSM holatiga ta'sir qilmaydi — buyurtma jarayonining istalgan bosqichida ishlaydi.

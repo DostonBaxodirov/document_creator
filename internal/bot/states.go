@@ -37,6 +37,7 @@ const (
 	StatePayment      State = "await_payment"      // to'lov cheki (rasm) kutilmoqda
 	StateReview       State = "payment_review"     // chek tekshirilmoqda (AI yoki admin)
 	StateGenerating   State = "generating"         // AI + fayl (PPTX/DOCX) generatsiyasi ketmoqda
+	StateFeedback     State = "await_feedback"     // fikr-mulohaza yoki adminga murojaat matni kutilmoqda (feedback.go)
 )
 
 // FSM ketma-ketligi:
@@ -384,6 +385,8 @@ func resetDraft(s *storage.Session) {
 	s.Tariff = ""
 	s.WithReferences = false
 	s.OrderID = nil
+	s.FeedbackKind = ""
+	s.FeedbackOrderID = nil
 }
 
 // ---------------------------------------------------------------------------

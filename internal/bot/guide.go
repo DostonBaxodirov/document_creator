@@ -48,7 +48,11 @@ func (h *Handler) guideText() string {
 	if h.paymentsOn() {
 		b.WriteString(" va to'lang")
 	}
-	b.WriteString(" — tayyor fayl 1–5 daqiqada keladi\n\n")
+	b.WriteString(" — tayyor fayl 1–5 daqiqada keladi\n")
+	if h.feedbackOn() {
+		b.WriteString("💬 Fayldan keyin «" + btnFeedback + "» yoki «" + btnSupport + "» tugmasi bilan adminga yozishingiz mumkin\n")
+	}
+	b.WriteString("\n")
 
 	if h.paymentsOn() {
 		section("Narxlar")
