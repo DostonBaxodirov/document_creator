@@ -109,6 +109,12 @@ type PresentationRequest struct {
 	// bo'ladi, rasm tavsiflari dizaynning rasm uslubiga moslanadi.
 	Custom *DesignBrief
 
+	// References — taqdimotga "Foydalanilgan adabiyotlar" slaydi qo'shiladi:
+	// AI manbalar ro'yxatini ham yozadi ("references" maydoni; katta
+	// taqdimotda — rejada). Slaydni generator o'zi chizadi, shuning uchun
+	// SlideCount ga u kirmaydi.
+	References bool
+
 	// OnOutline — katta taqdimot rejasi tayyor bo'lishi bilan, slaydlar
 	// yozilishidan oldin bir marta chaqiriladi (ixtiyoriy): rasmlarni matn
 	// bilan parallel chizishni boshlash uchun. Images rejimida rejadagi har
@@ -194,6 +200,9 @@ type Presentation struct {
 	Subtitle string  `json:"subtitle"`
 	Image    string  `json:"image,omitempty"` // titul slayd rasmi tavsifi (Images rejimida)
 	Slides   []Slide `json:"slides"`
+	// References — foydalanilgan adabiyotlar (faqat PresentationRequest.References
+	// bo'lsa; raqamsiz, tozalangan). Bo'sh bo'lishi ham mumkin.
+	References []string `json:"references,omitempty"`
 }
 
 // Slayd matni cheklovlari: slaydga sig'maydigan darajada uzun javoblarni qirqamiz.
@@ -211,6 +220,12 @@ const (
 	maxHighlightRunes = 480
 	maxFocusRunes     = 320
 	maxImageRunes     = 300
+
+	// Adabiyotlar slaydi: promptda minDeckReferences-maxDeckReferences ta
+	// yozuv so'raladi; hammasi bitta slaydga sig'ishi kerak.
+	minDeckReferences     = 4
+	maxDeckReferences     = 6
+	maxDeckReferenceRunes = 300
 )
 
 // GeneratePresentation slaydlarni yaratadi. Slaydlar soni kam bo'lsa qayta
@@ -239,11 +254,14 @@ func (c *Client) slidesBatchSize() int {
 
 // generateDeck butun taqdimotni bitta so'rov bilan yozadi.
 func (c *Client) generateDeck(ctx context.Context, req PresentationRequest) (*Presentation, error) {
-	t := task{system: presentationSystemPrompt, user: buildDeckPrompt(req), schema: deckSchema(req.Images, req.layouts())}
+	t := task{system: presentationSystemPrompt, user: buildDeckPrompt(req), schema: deckSchema(req.Images, req.References, req.layouts())}
 	return generateJSON(ctx, c, "presentation", t, req.SlideCount, func(raw string) (*Presentation, int, error) {
 		pres, err := parsePresentation(raw)
 		if err != nil {
 			return nil, 0, err
+		}
+		if !req.References {
+			pres.References = nil // so'ralmagan (sxemasiz provayder baribir yozgan bo'lishi mumkin)
 		}
 		pres.fit(req.SlideCount)
 		for i := range pres.Slides {
@@ -263,7 +281,7 @@ func (c *Client) generateDeckInBatches(ctx context.Context, req PresentationRequ
 	plan, err := generateJSON(ctx, c, "presentation_outline", task{
 		system: presentationSystemPrompt,
 		user:   buildDeckOutlinePrompt(req),
-		schema: deckOutlineSchema(req.Images, req.layouts()),
+		schema: deckOutlineSchema(req.Images, req.References, req.layouts()),
 	}, n, func(raw string) (*deckOutline, int, error) {
 		o, err := parseDeckOutline(raw)
 		if err != nil {
@@ -327,6 +345,9 @@ func (c *Client) generateDeckInBatches(ctx context.Context, req PresentationRequ
 	}
 
 	pres := &Presentation{Title: plan.Title, Subtitle: plan.Subtitle, Image: plan.Image}
+	if req.References {
+		pres.References = plan.References
+	}
 	for _, s := range results {
 		pres.Slides = append(pres.Slides, s...)
 	}
@@ -550,6 +571,25 @@ func writeImageRules(b *strings.Builder, req PresentationRequest) {
 // coverImageRule — titul slayd rasmi.
 const coverImageRule = `The top-level "image" is an English description (12-30 words) of one striking realistic photograph that represents the whole topic, with no text in the picture.`
 
+// referencesShape — JSON shaklidagi adabiyotlar maydoni (so'ralgan bo'lsa).
+func referencesShape(req PresentationRequest) string {
+	if !req.References {
+		return ""
+	}
+	return `, "references": [string, ...]`
+}
+
+// writeDeckReferencesRule adabiyotlar ro'yxati talablarini qo'shadi (so'ralgan
+// bo'lsa). Adabiyotlar slaydini generator o'zi chizadi — AI uni "slides" ga
+// qo'shmasligi kerak, aks holda mazmunli slaydlardan biri behuda ketadi.
+func writeDeckReferencesRule(b *strings.Builder, req PresentationRequest) {
+	if !req.References {
+		return
+	}
+	b.WriteString("\nThe top-level " + referencesRule(minDeckReferences, maxDeckReferences) +
+		` They are shown on a separate slide after the conclusion, which is added automatically: do not make a references slide in "slides".`)
+}
+
 // signatureHints — imzo maketiga mos mazmun (AI mazmunni maketga moslashi uchun).
 var signatureHints = map[string]string{
 	LayoutTimeline:  "a history or chronology becomes a timeline",
@@ -644,11 +684,12 @@ func buildDeckPrompt(req PresentationRequest) string {
 	if req.Images {
 		top = `, "image": string`
 	}
-	b.WriteString(`JSON shape: {"title": string, "subtitle": string` + top + `, "slides": [` + slideJSONShape(req.Images) + `, ...]}` + "\n")
+	b.WriteString(`JSON shape: {"title": string, "subtitle": string` + top + `, "slides": [` + slideJSONShape(req.Images) + `, ...]` + referencesShape(req) + `}` + "\n")
 	b.WriteString(`The top-level "title" is a polished version of the topic; "subtitle" is a short phrase (4-10 words) that clarifies the scope of the presentation.`)
 	if req.Images {
 		b.WriteString("\n" + coverImageRule)
 	}
+	writeDeckReferencesRule(&b, req)
 	if req.Custom != nil {
 		b.WriteString("\n\n" + numberedCheck(append(customPlanChecks(n, req.signature()), customContentChecks(false)...)))
 	}
@@ -672,7 +713,7 @@ func buildDeckOutlinePrompt(req PresentationRequest) string {
 	if req.Images {
 		top, img = `, "image": string`, `, "image": string`
 	}
-	b.WriteString(`JSON shape: {"title": string, "subtitle": string` + top + `, "slides": [{"n": number, "title": string, "layout": string, "focus": string` + img + `}, ...]}` + "\n")
+	b.WriteString(`JSON shape: {"title": string, "subtitle": string` + top + `, "slides": [{"n": number, "title": string, "layout": string, "focus": string` + img + `}, ...]` + referencesShape(req) + `}` + "\n")
 	// Raqamlash modellarga slaydlarni aniq sanashga yordam beradi (raqamsiz
 	// rejalarda bir slayd ko'pincha tushib qoladi).
 	if n >= 2 {
@@ -682,6 +723,7 @@ func buildDeckOutlinePrompt(req PresentationRequest) string {
 	if req.Images {
 		b.WriteString("\n" + coverImageRule)
 	}
+	writeDeckReferencesRule(&b, req)
 	if req.Custom != nil {
 		b.WriteString("\n\n" + numberedCheck(customPlanChecks(n, req.signature())))
 	}
@@ -751,7 +793,8 @@ func addImageProperty(s map[string]any) {
 	withProperty(s, "image", String())
 }
 
-func deckSchema(images bool, layouts []string) map[string]any {
+// deckSchema — butun taqdimot sxemasi; references — adabiyotlar ro'yxati ham.
+func deckSchema(images, references bool, layouts []string) map[string]any {
 	s := Object(map[string]any{
 		"title":    String(),
 		"subtitle": String(),
@@ -760,6 +803,9 @@ func deckSchema(images bool, layouts []string) map[string]any {
 	if images {
 		addImageProperty(s)
 	}
+	if references {
+		withProperty(s, "references", stringArraySchema())
+	}
 	return s
 }
 
@@ -767,7 +813,9 @@ func slidesBatchSchema(images bool, layouts []string) map[string]any {
 	return Object(map[string]any{"slides": Array(slideSchema(images, layouts))}, "slides")
 }
 
-func deckOutlineSchema(images bool, layouts []string) map[string]any {
+// deckOutlineSchema — katta taqdimot rejasi sxemasi; references — adabiyotlar
+// ro'yxati ham (u rejada yoziladi, slaydlar guruhlarida so'ralmaydi).
+func deckOutlineSchema(images, references bool, layouts []string) map[string]any {
 	slide := Object(map[string]any{
 		"n":      Integer(),
 		"title":  String(),
@@ -782,6 +830,9 @@ func deckOutlineSchema(images bool, layouts []string) map[string]any {
 	if images {
 		addImageProperty(s)
 		addImageProperty(slide)
+	}
+	if references {
+		withProperty(s, "references", stringArraySchema())
 	}
 	return s
 }
@@ -799,6 +850,7 @@ func parsePresentation(raw string) (*Presentation, error) {
 	pres.Title = textutil.Truncate(stripMeta(cleanText(pres.Title)), maxTitleRunes)
 	pres.Subtitle = textutil.Truncate(strings.TrimRight(stripMeta(cleanText(pres.Subtitle)), "."), maxSubtitleRunes)
 	pres.Image = textutil.Truncate(cleanText(pres.Image), maxImageRunes)
+	pres.References = cleanDeckReferences(pres.References)
 	pres.Slides = normalizeSlides(pres.Slides)
 	if len(pres.Slides) == 0 {
 		return nil, errors.New("javobda birorta ham to'liq slayd yo'q")
@@ -880,6 +932,15 @@ func (s *Slide) normalize() bool {
 	return s.Title != "" && (len(s.Items) > 0 || s.Highlight != "")
 }
 
+// cleanDeckReferences taqdimot adabiyotlarini tozalaydi (bitta slaydga
+// sig'adigan miqdorda); yozuv bo'lmasa — nil.
+func cleanDeckReferences(in []string) []string {
+	if out := cleanReferences(in, maxDeckReferences, maxDeckReferenceRunes); len(out) > 0 {
+		return out
+	}
+	return nil
+}
+
 func normalizeLayout(l string) string {
 	l = strings.ToLower(strings.TrimSpace(l))
 	for _, known := range design.AllLayouts {
@@ -942,6 +1003,8 @@ type deckOutline struct {
 	Subtitle string         `json:"subtitle"`
 	Image    string         `json:"image,omitempty"` // titul slayd rasmi tavsifi (Images rejimida)
 	Slides   []plannedSlide `json:"slides"`
+	// References — foydalanilgan adabiyotlar (PresentationRequest.References bo'lsa).
+	References []string `json:"references,omitempty"`
 }
 
 func parseDeckOutline(raw string) (*deckOutline, error) {
@@ -952,6 +1015,7 @@ func parseDeckOutline(raw string) (*deckOutline, error) {
 	o.Title = textutil.Truncate(stripMeta(cleanText(o.Title)), maxTitleRunes)
 	o.Subtitle = textutil.Truncate(strings.TrimRight(stripMeta(cleanText(o.Subtitle)), "."), maxSubtitleRunes)
 	o.Image = textutil.Truncate(cleanText(o.Image), maxImageRunes)
+	o.References = cleanDeckReferences(o.References)
 	slides := o.Slides[:0]
 	for _, s := range o.Slides {
 		s.Title = textutil.Truncate(cleanText(s.Title), maxTitleRunes)

@@ -118,6 +118,11 @@ func goldenPrompts() map[string]string {
 		OutlineTitle:    "Reja",
 		ConclusionTitle: "Xulosa",
 	}
+	// Foydalanuvchi "Foydalanilgan adabiyotlar" slaydini so'ragan taqdimotlar.
+	refsDeck := themeDeck
+	refsDeck.References = true
+	refsOutline := goldenCustomDeck(10, "")
+	refsOutline.References = true
 	design := DesignRequest{Topic: goldenDeckTopic, Language: goldenLanguage, Requirements: goldenDeckRequirements}
 	docDesign := DesignRequest{Topic: goldenDocTopic, Language: goldenLanguage, Requirements: goldenDocRequirements}
 
@@ -132,11 +137,13 @@ func goldenPrompts() map[string]string {
 
 	return map[string]string{
 		// Taqdimot.
-		"presentation_system":      presentationSystemPrompt,
-		"presentation_deck":        buildDeckPrompt(themeDeck),
-		"presentation_deck_custom": buildDeckPrompt(goldenCustomDeck(5, "")),
-		"presentation_outline":     buildDeckOutlinePrompt(goldenCustomDeck(10, goldenDeckRequirements)),
-		"presentation_slides":      buildSlidesBatchPrompt(goldenCustomDeck(10, goldenDeckRequirements), goldenDeckPlan(), 5, 10),
+		"presentation_system":             presentationSystemPrompt,
+		"presentation_deck":               buildDeckPrompt(themeDeck),
+		"presentation_deck_custom":        buildDeckPrompt(goldenCustomDeck(5, "")),
+		"presentation_outline":            buildDeckOutlinePrompt(goldenCustomDeck(10, goldenDeckRequirements)),
+		"presentation_slides":             buildSlidesBatchPrompt(goldenCustomDeck(10, goldenDeckRequirements), goldenDeckPlan(), 5, 10),
+		"presentation_deck_references":    buildDeckPrompt(refsDeck),
+		"presentation_outline_references": buildDeckOutlinePrompt(refsOutline),
 
 		// AI maxsus dizayn.
 		"design_system":     designSystemPrompt,

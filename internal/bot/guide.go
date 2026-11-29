@@ -42,7 +42,8 @@ func (h *Handler) guideText() string {
 	if h.customOn() {
 		b.WriteString(" yoki <b>" + customLabel + "</b>")
 	}
-	b.WriteString("\n4️⃣ Ism-familiya, universitet, o'qituvchi va qo'shimcha talablar (masalan: «ko'proq misollar»)\n")
+	b.WriteString("\n4️⃣ Ism-familiya, universitet, o'qituvchi va qo'shimcha talablar (masalan: «ko'proq misollar»); " +
+		"taqdimotda — foydalanilgan adabiyotlar slaydi kerakmi\n")
 	b.WriteString("5️⃣ Ma'lumotlarni tasdiqlang")
 	if h.paymentsOn() {
 		b.WriteString(" va to'lang")

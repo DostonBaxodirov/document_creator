@@ -38,6 +38,19 @@ func SampleDeck(themeID string) Deck {
 	return d
 }
 
+// SampleReferences — namunaviy "Foydalanilgan adabiyotlar" ro'yxati (AI
+// yozadigan kabi, raqamsiz). Preview (-refs) va testlar uchun.
+func SampleReferences() []string {
+	return []string{
+		"O'zbekiston Respublikasining \"Ta'lim to'g'risida\"gi Qonuni. — Toshkent, 2020.",
+		"O'zbekiston Respublikasi Prezidentining \"Raqamli O'zbekiston — 2030\" strategiyasini tasdiqlash to'g'risida\"gi Farmoni. — Toshkent, 2020.",
+		"Russell S., Norvig P. Artificial Intelligence: A Modern Approach. 4th ed. — Hoboken: Pearson, 2021.",
+		"Holmes W., Bialik M., Fadel C. Artificial Intelligence in Education: Promises and Implications for Teaching and Learning. — Boston: Center for Curriculum Redesign, 2019.",
+		"Luckin R. Machine Learning and Human Intelligence: The Future of Education for the 21st Century. — London: UCL IOE Press, 2018.",
+		"lex.uz — O'zbekiston Respublikasi qonunchilik ma'lumotlari milliy bazasi.",
+	}
+}
+
 // SamplePhotoPrompts — namunaviy taqdimot uchun rasm tavsiflari (inglizcha,
 // AI yozadigan kabi): titul uchun va har bir slayd uchun (SampleDeck(themeID)
 // tartibida). cmd/preview -photos bilan haqiqiy AI rasmlarni sinash uchun.

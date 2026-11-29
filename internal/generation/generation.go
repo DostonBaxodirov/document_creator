@@ -81,6 +81,9 @@ type Order struct {
 	StudentName, University, TeacherName string
 	// Volume — slaydlar (taqdimotda) yoki sahifalar (Word ishda) soni.
 	Volume int
+	// References — taqdimotga "Foydalanilgan adabiyotlar" slaydi qo'shilsin
+	// (u Volume ga kiradi). Word ishlarda adabiyotlar ro'yxati doim bor.
+	References bool
 }
 
 // custom buyurtma maxsus dizaynda ekanini bildiradi.

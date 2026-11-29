@@ -316,6 +316,20 @@ Maxsus dizayndagi qo'shimcha qoidalar va tekshiruv ro'yxati bu yerda yo'q (reja 
 
 Matn: [`prompts/presentation_deck.txt`](prompts/presentation_deck.txt)
 
+### 5.3. Foydalanilgan adabiyotlar (foydalanuvchi so'rasa)
+
+Taqdimotda bot qo'shimcha talablardan keyin «Foydalanilgan adabiyotlar kerakmi?» deb
+so'raydi (tayyor va maxsus dizaynlarda). «Ha» bo'lsa, javob JSON'iga `"references"`
+maydoni qo'shiladi: 4–6 ta haqiqiy manba, Word ishlardagi bilan bir xil qoidalar
+asosida (`referencesRule`). Katta taqdimotda ro'yxat rejada yoziladi, slaydlar
+guruhlarida so'ralmaydi. Slaydni AI emas, generator chizadi: u xulosadan keyin,
+yakuniy slayddan oldin chiqadi va so'ralgan slaydlar soniga kiradi (AI bitta mazmunli
+slaydni kamroq yozadi). Kod yozuvlardagi raqamlar, takrorlar va izohli yozuvlarni
+olib tashlaydi.
+
+Matn: [`prompts/presentation_deck_references.txt`](prompts/presentation_deck_references.txt),
+[`prompts/presentation_outline_references.txt`](prompts/presentation_outline_references.txt)
+
 ---
 
 ## 6. Mustaqil ish va amaliy topshiriq

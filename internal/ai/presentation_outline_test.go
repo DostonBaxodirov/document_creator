@@ -38,11 +38,11 @@ func TestOutlineImagePrompt(t *testing.T) {
 		t.Errorf("maxsus dizayn reja promptida rasm uslubi talabi yo'q:\n%s", p)
 	}
 
-	s := deckOutlineSchema(true, design.AllLayouts)
+	s := deckOutlineSchema(true, false, design.AllLayouts)
 	if schemaProp(slideItem(s), "image") == nil || !slices.Contains(schemaRequired(slideItem(s)), "image") || schemaProp(s, "image") == nil {
 		t.Errorf("rasmli reja sxemasida slayd va titul rasmi bo'lishi kerak: %+v", slideItem(s))
 	}
-	s = deckOutlineSchema(false, design.AllLayouts)
+	s = deckOutlineSchema(false, false, design.AllLayouts)
 	if schemaProp(slideItem(s), "image") != nil || schemaProp(s, "image") != nil {
 		t.Errorf("oddiy reja sxemasida rasm maydoni bo'lmasligi kerak")
 	}
@@ -128,6 +128,14 @@ type fakeDeckProvider struct {
 
 var batchRangeRe = regexp.MustCompile(`full content of slides (\d+)-(\d+) only`)
 
+// fakeReferences — soxta provayder doim qaytaradigan adabiyotlar (raqamli va
+// takrorlangan yozuv bilan — tozalashni tekshirish uchun).
+var fakeReferences = []string{
+	"1. Karimov A. Iqtisodiyot nazariyasi. — Toshkent: Iqtisodiyot, 2020.",
+	"Karimov A. Iqtisodiyot nazariyasi. — Toshkent: Iqtisodiyot, 2020.",
+	"[2] O'zbekiston Respublikasi Konstitutsiyasi. — Toshkent, 2023.",
+}
+
 func (*fakeDeckProvider) name() string { return "fake" }
 
 func (f *fakeDeckProvider) complete(_ context.Context, t task) (string, error) {
@@ -152,7 +160,7 @@ func (f *fakeDeckProvider) complete(_ context.Context, t task) (string, error) {
 			slides = append(slides, map[string]any{"n": i, "title": fmt.Sprintf("Slayd %d", i), "layout": "bullets",
 				"focus": "f", "image": fmt.Sprintf("Photo of slide %d", i)})
 		}
-		out = map[string]any{"title": "T", "subtitle": "S", "image": "Cover photo", "slides": slides}
+		out = map[string]any{"title": "T", "subtitle": "S", "image": "Cover photo", "slides": slides, "references": fakeReferences}
 	case batchRangeRe.MatchString(t.user):
 		m := batchRangeRe.FindStringSubmatch(t.user)
 		from, _ := strconv.Atoi(m[1])
@@ -171,7 +179,7 @@ func (f *fakeDeckProvider) complete(_ context.Context, t task) (string, error) {
 		for i := 1; i <= n; i++ {
 			slides = append(slides, slide(i, fmt.Sprintf("Photo %d", i)))
 		}
-		out = map[string]any{"title": "T", "subtitle": "S", "image": "Cover", "slides": slides}
+		out = map[string]any{"title": "T", "subtitle": "S", "image": "Cover", "slides": slides, "references": fakeReferences}
 	}
 	raw, err := json.Marshal(out)
 	return string(raw), err

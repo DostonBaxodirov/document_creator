@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"regexp"
 	"strings"
 	"sync"
 
@@ -407,9 +406,6 @@ func outlineSchema(figures bool) map[string]any {
 	}, "chapters", "references")
 }
 
-// "[1] ", "1. " kabi adabiyot raqamlari (raqamni generator o'zi qo'yadi).
-var refPrefixRe = regexp.MustCompile(`^(?:\[\d{1,2}\]|\d{1,2}[.)])\s*`)
-
 // parseOutline rejani o'qiydi, tozalaydi va boblar sonini want gacha qisqartiradi.
 func parseOutline(raw string, want int) (*outline, error) {
 	var o outline
@@ -452,22 +448,7 @@ func parseOutline(raw string, want int) (*outline, error) {
 	}
 	o.Chapters = chapters[:min(len(chapters), want)]
 
-	refs := make([]string, 0, len(o.References))
-	seenRef := map[string]bool{}
-	for _, r := range o.References {
-		r = cleanText(refPrefixRe.ReplaceAllString(strings.TrimSpace(r), ""))
-		// Adabiyot yozuvida izoh/eslatma bo'lsa — butun yozuv tashlab yuboriladi
-		// (bibliografik yozuvda nuqtalar ko'p, uni gaplarga bo'lib bo'lmaydi).
-		if r == "" || seenRef[strings.ToLower(r)] || isMeta(r) {
-			continue
-		}
-		seenRef[strings.ToLower(r)] = true
-		refs = append(refs, textutil.Truncate(r, maxReferenceRunes))
-		if len(refs) == maxReferences {
-			break
-		}
-	}
-	o.References = refs
+	o.References = cleanReferences(o.References, maxReferences, maxReferenceRunes)
 	return &o, nil
 }
 
@@ -671,11 +652,7 @@ func buildOutlinePrompt(req DocumentRequest, chapters int) string {
 	default:
 		b.WriteString("- Order the chapters logically: from fundamentals and key concepts to details, current state, problems and applications.\n")
 	}
-	b.WriteString("- \"references\": 5-8 entries in a standard bibliographic format (Author. Title. — City: Publisher, Year.). " +
-		"Only real, widely known sources you are confident exist: laws and official documents of the Republic of Uzbekistan, " +
-		"well-known textbooks and monographs, official websites (for example lex.uz). " +
-		"Never invent authors, titles, years or URLs — if unsure, give fewer entries. " +
-		"Each entry is a plain bibliographic record with no comments or notes.\n")
+	b.WriteString("- " + referencesRule(5, 8) + "\n")
 	if req.Figures {
 		b.WriteString("- \"figure\": an illustration for the chapter. \"caption\" — a short figure caption (4-10 words) in the language of the work, " +
 			"without the word \"figure\" and without numbering. \"prompt\" — an English description (20-40 words) for an image generator: " +

@@ -202,7 +202,7 @@ func TestGeminiCompatPayload(t *testing.T) {
 	if p.name() != "gemini/gemini-test" {
 		t.Errorf("name = %q", p.name())
 	}
-	raw, err := p.complete(context.Background(), task{system: "s", user: "u", schema: deckOutlineSchema(true, design.AllLayouts), op: "deck_outline"})
+	raw, err := p.complete(context.Background(), task{system: "s", user: "u", schema: deckOutlineSchema(true, false, design.AllLayouts), op: "deck_outline"})
 	if err != nil || !strings.Contains(raw, "paragraphs") {
 		t.Fatalf("javob: %q, %v", raw, err)
 	}

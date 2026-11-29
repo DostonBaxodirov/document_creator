@@ -166,6 +166,7 @@ func orderOf(s *storage.Session) generation.Order {
 		University:   s.University,
 		TeacherName:  s.TeacherName,
 		Volume:       s.Volume,
+		References:   s.WithReferences,
 	}
 }
 

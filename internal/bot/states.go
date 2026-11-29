@@ -32,6 +32,7 @@ const (
 	StateUniversity   State = "await_university"   // universitet nomi
 	StateTeacher      State = "await_teacher"      // tekshiruvchi (o'qituvchi) F.I.Sh.
 	StateRequirements State = "await_requirements" // qo'shimcha talablar (ixtiyoriy)
+	StateReferences   State = "await_references"   // taqdimot: foydalanilgan adabiyotlar kerakmi (ha/yo'q)
 	StateConfirm      State = "await_confirm"      // yig'ilgan ma'lumotlarni tasdiqlash
 	StatePayment      State = "await_payment"      // to'lov cheki (rasm) kutilmoqda
 	StateReview       State = "payment_review"     // chek tekshirilmoqda (AI yoki admin)
@@ -40,9 +41,10 @@ const (
 
 // FSM ketma-ketligi:
 //
-//	/start → WorkType → Language → Topic → Volume → [Design → [Tariff]] → Student → University → Teacher → Requirements → Confirm → Generating → Idle
+//	/start → WorkType → Language → Topic → Volume → [Design → [Tariff]] → Student → University → Teacher → Requirements → [References] → Confirm → Generating → Idle
 //
-// Tariff qadami faqat "✨ Maxsus dizayn" tanlanganda (custom.go).
+// Tariff qadami faqat "✨ Maxsus dizayn" tanlanganda (custom.go), References
+// (foydalanilgan adabiyotlar slaydi kerakmi) — faqat taqdimotda.
 //
 // To'lov yoqilgan bo'lsa (bepul urinishlar hozircha o'chirilgan), tasdiqlashdan keyin:
 //
@@ -249,6 +251,14 @@ var steps = map[State]step{
 	},
 	StateRequirements: {
 		next: StateConfirm,
+		// Taqdimotda talablardan keyin adabiyotlar slaydi kerakligi so'raladi
+		// (Word ishlarda adabiyotlar ro'yxati doim bor).
+		route: func(s *storage.Session) State {
+			if ai.WorkType(s.WorkType) == ai.WorkPresentation {
+				return StateReferences
+			}
+			return StateConfirm
+		},
 		prompt: func(config.LimitsConfig, *storage.Session) string {
 			return "✍️ <b>Qo'shimcha talablaringiz bormi?</b>\n\n" +
 				"Ishga qo'yiladigan maxsus talablarni yozing — ular albatta hisobga olinadi. Masalan:\n" +
@@ -273,6 +283,63 @@ var steps = map[State]step{
 			return nil
 		},
 	},
+	StateReferences: {
+		next: StateConfirm,
+		prompt: func(config.LimitsConfig, *storage.Session) string {
+			return "📚 <b>Foydalanilgan adabiyotlar kerakmi?</b>\n\n" +
+				"«Ha» desangiz, yakuniy slayddan oldin alohida slaydda mavzuga oid manbalar ro'yxati " +
+				"(qonunlar, darsliklar, monografiyalar) beriladi.\n" +
+				"<i>Bu slayd ham buyurtma qilingan slaydlar soniga kiradi.</i>"
+		},
+		suggest: func(config.LimitsConfig, *storage.Session) []string { return []string{referencesYes, referencesNo} },
+		apply: func(_ config.LimitsConfig, s *storage.Session, input string) error {
+			yes, ok := parseYesNo(input)
+			if !ok {
+				return invalid("Iltimos, «%s» yoki «%s» tugmasini bosing.", referencesYes, referencesNo)
+			}
+			s.WithReferences = yes
+			return nil
+		},
+	},
+}
+
+// Adabiyotlar qadami tugmalari.
+const (
+	referencesYes = "✅ Ha, kerak"
+	referencesNo  = "❌ Yo'q, kerak emas"
+)
+
+// yesAnswers va noAnswers — tugmasiz yozilgan "ha"/"yo'q" javoblari (kichik
+// harflarda, apostrof "'" ga keltirilgan, vergulsiz). "Yo'q" ma'nosida
+// skipAnswers ham qabul qilinadi.
+var (
+	yesAnswers = map[string]bool{
+		"ha": true, "xa": true, "ha kerak": true, "kerak": true,
+		"ҳа": true, "ха": true, "керак": true, "да": true, "нужно": true, "yes": true,
+	}
+	noAnswers = map[string]bool{
+		"kerak emas": true, "yo'q kerak emas": true, "yoq kerak emas": true, "kerakmas": true,
+		"керак эмас": true, "йўқ керак эмас": true, "не нужно": true,
+	}
+)
+
+// parseYesNo ha/yo'q javobini o'qiydi; ok false — javob tushunarsiz.
+func parseYesNo(input string) (yes, ok bool) {
+	v := strings.ToLower(normalizeSpaces(input))
+	switch v {
+	case strings.ToLower(referencesYes):
+		return true, true
+	case strings.ToLower(referencesNo):
+		return false, true
+	}
+	v = strings.Trim(strings.ReplaceAll(textutil.NormalizeApostrophes(v), ",", ""), ".! ")
+	switch {
+	case yesAnswers[v]:
+		return true, true
+	case noAnswers[v] || skipAnswers[v]:
+		return false, true
+	}
+	return false, false
 }
 
 // skipRequirements — qo'shimcha talablar qadamini o'tkazib yuborish tugmasi.
@@ -315,6 +382,7 @@ func resetDraft(s *storage.Session) {
 	s.Volume = 0
 	s.Requirements = ""
 	s.Tariff = ""
+	s.WithReferences = false
 	s.OrderID = nil
 }
 

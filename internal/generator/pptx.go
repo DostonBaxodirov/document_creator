@@ -62,7 +62,8 @@ const (
 	firstSlideID     = 256      // OOXML talabi: slayd ID lari 256 dan boshlanadi
 	maxMediaBytes    = 35 << 20 // rasmlar umumiy hajmi (Telegram bot fayl chegarasi — 50 MB)
 
-	// extraSlides — AI yozmaydigan slaydlar soni: titul va yakuniy slayd.
+	// extraSlides — AI yozmaydigan slaydlar soni: titul va yakuniy slayd
+	// (adabiyotlar slaydi — Deck.References bo'lsa — bunga kirmaydi).
 	extraSlides = 2
 )
 
@@ -105,6 +106,11 @@ type Deck struct {
 	// nil bo'lsa, rasm o'rnida dizaynning bezakli foni chiziladi.
 	CoverImage *Picture
 	Slides     []Slide
+	// References — foydalanilgan adabiyotlar (raqamsiz bibliografik yozuvlar).
+	// Bo'sh bo'lmasa, mazmunli slaydlardan keyin, yakuniy slayddan oldin
+	// "Foydalanilgan adabiyotlar" slaydi chiziladi (ko'pi bilan
+	// maxReferenceItems ta yozuv).
+	References []string
 }
 
 // labels taqdimot tiliga mos qotirilgan yozuvlar ("Bajardi", "Rahmat" ...).
@@ -193,9 +199,14 @@ func countPictures(slides []slidePart) int {
 	return len(seen)
 }
 
-// renderDeck barcha slaydlarni (titul, mazmunli, yakuniy) XML ko'rinishida chizadi.
+// renderDeck barcha slaydlarni (titul, mazmunli, adabiyotlar, yakuniy) XML
+// ko'rinishida chizadi.
 func renderDeck(t *theme, d *Deck) []slidePart {
 	total := len(d.Slides) + extraSlides
+	refs := capReferences(d.References)
+	if len(refs) > 0 {
+		total++
+	}
 	out := make([]slidePart, 0, total)
 	done := func(c *canvas) slidePart { return slidePart{xml: c.xml(t.transition), pics: c.pics} }
 
@@ -220,6 +231,18 @@ func renderDeck(t *theme, d *Deck) []slidePart {
 			banner: photo != nil && t.photoAsBanner(s),
 		})
 		renderContent(t, c, body, &s)
+		out = append(out, done(c))
+	}
+
+	// Adabiyotlar — rasmsiz oddiy mazmunli slayd ramkasida.
+	if len(refs) > 0 {
+		c := newCanvas(paint{})
+		body := t.chrome(t, c, slideInfo{
+			title: d.labels().References,
+			num:   len(d.Slides) + 2, total: total,
+			topic: topic, university: uni,
+		})
+		layoutReferences(t, c, body, refs)
 		out = append(out, done(c))
 	}
 

@@ -61,6 +61,11 @@ type Session struct {
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
+
+	// WithReferences — taqdimotga "Foydalanilgan adabiyotlar" slaydi
+	// qo'shilsinmi (foydalanuvchi javobi; har bir yangi buyurtmada tozalanadi).
+	// Ustun 00003 migratsiyasida qo'shilgan, shuning uchun jadval oxirida turadi.
+	WithReferences bool `gorm:"not null;default:false"`
 }
 
 // SessionRepository sessiyalarni PostgreSQL da saqlaydi.

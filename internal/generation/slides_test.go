@@ -3,6 +3,7 @@ package generation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -56,6 +57,7 @@ type outlineAI struct {
 	outline bool
 	release chan struct{} // nil — kutmaydi
 	err     error         // OnOutline dan keyin qaytariladigan xato
+	refs    []string      // adabiyotlar (faqat req.References bo'lsa qaytariladi)
 
 	mu  sync.Mutex
 	req ai.PresentationRequest
@@ -71,6 +73,9 @@ func (f *outlineAI) GeneratePresentation(ctx context.Context, req ai.Presentatio
 			Items: []ai.SlideItem{{Heading: "h", Text: "t"}, {Heading: "h2", Text: "t2"}, {Heading: "h3", Text: "t3"}}}
 	}
 	pres := &ai.Presentation{Title: "Ipak yo'li", Subtitle: "Tarix"}
+	if req.References {
+		pres.References = f.refs
+	}
 	if !f.outline || req.OnOutline == nil {
 		pres.Image = outlinePlanFixture.CoverImage
 		for j := range outlinePlanFixture.Slides {
@@ -364,5 +369,49 @@ func TestPlanOutlinePictures(t *testing.T) {
 		if r.Shape != images.Landscape {
 			t.Errorf("banner rasmli dizaynda barcha rasmlar yotiq bo'lishi kerak: %v", r.Shape)
 		}
+	}
+}
+
+// TestBuildSlidesReferences — adabiyotlar so'ralsa, AI ga so'rov
+// References bilan va bitta mazmunli slayd kamroq (adabiyotlar slaydi so'ralgan
+// slaydlar soniga kiradi) yuboriladi, ro'yxat generatorga uzatiladi va
+// slaydlar sonida hisoblanadi. AI ro'yxatni bo'sh qaytarsa — slayd yo'q.
+func TestBuildSlidesReferences(t *testing.T) {
+	refs := []string{"Karimov A. Kitob. — Toshkent, 2020.", "Aliyev B. Darslik. — Toshkent, 2021."}
+	for name, c := range map[string]struct {
+		asked       bool
+		refs        []string
+		wantContent int // AI dan so'ralgan mazmunli slaydlar
+		wantRefs    int
+	}{
+		"so'ralmagan":        {asked: false, refs: refs, wantContent: 5},
+		"so'ralgan":          {asked: true, refs: refs, wantContent: 4, wantRefs: 2},
+		"AI ro'yxat bermadi": {asked: true, wantContent: 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			gen := &outlineAI{refs: c.refs}
+			svc, cs, o := slidesService(t, gen, nil, generator.ThemeAcademic)
+			o.References = c.asked // Volume: 5 mazmunli + titul va yakuniy slayd
+			out, err := svc.Build(context.Background(), o, &testProgress{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if gen.req.References != c.asked || gen.req.SlideCount != c.wantContent {
+				t.Errorf("AI so'rovi: References=%v, SlideCount=%d; kutilgan %v, %d", gen.req.References, gen.req.SlideCount, c.asked, c.wantContent)
+			}
+			if len(cs.deck.References) != c.wantRefs {
+				t.Errorf("generatorga %d ta manba berildi, kutilgan %d", len(cs.deck.References), c.wantRefs)
+			}
+			total := len(cs.deck.Slides) + 2
+			if c.wantRefs > 0 {
+				total++
+			}
+			if want := fmt.Sprintf("%d ta slayd", total); !strings.Contains(out.Caption, want) {
+				t.Errorf("izohda %q yo'q: %s", want, out.Caption)
+			}
+			if got := strings.Contains(out.Summary, "manba"); got != c.asked {
+				t.Errorf("admin xulosasida manbalar soni: %v, kutilgan %v (%s)", got, c.asked, out.Summary)
+			}
+		})
 	}
 }

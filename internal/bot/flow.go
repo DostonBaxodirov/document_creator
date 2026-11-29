@@ -536,6 +536,13 @@ func orderDetails(s *storage.Session, maxRequirements int) string {
 			}
 		}
 	}
+	if ai.WorkType(s.WorkType) == ai.WorkPresentation {
+		refs := "❌ kerak emas"
+		if s.WithReferences {
+			refs = "✅ kerak"
+		}
+		format += "\n📚 <b>Foydalanilgan adabiyotlar:</b> " + refs
+	}
 	text := fmt.Sprintf("📌 <b>Ish turi:</b> %s\n"+
 		"🌐 <b>Til:</b> %s\n"+
 		"📝 <b>Mavzu:</b> %s\n"+

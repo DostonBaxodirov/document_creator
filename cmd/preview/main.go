@@ -5,6 +5,7 @@
 //	go run ./cmd/preview -out ./previews
 //	go run ./cmd/preview -out ./previews -theme zamonaviy
 //	go run ./cmd/preview -out ./previews -lang ru   # titul/yakuniy slayd yozuvlari ruscha
+//	go run ./cmd/preview -out ./previews -refs      # "Foydalanilgan adabiyotlar" slaydi bilan
 //
 // Rasmli dizaynlarda sukut bo'yicha namunaviy (gradientli) rasmlar qo'yiladi.
 // Haqiqiy AI rasmlar bilan sinash uchun (.env dagi OPENAI_API_KEY,
@@ -55,6 +56,7 @@ func main() {
 	only := flag.String("theme", "", "faqat shu mavzu (bo'sh — barchasi)")
 	photos := flag.Bool("photos", false, "haqiqiy AI rasmlar (OpenAI; pullik); berilmasa — namunaviy rasmlar")
 	language := flag.String("lang", "", "yozuvlar tili: uz, uz-cyrl, ru, en (bo'sh — uz)")
+	refs := flag.Bool("refs", false, "yakuniy slayddan oldin \"Foydalanilgan adabiyotlar\" slaydi (namunaviy ro'yxat)")
 	docs := flag.Bool("docs", false, "Word dizaynlari namunalari (.docx): tayyor dizaynlar va maxsus dizayn namunalari")
 	accents := flag.Bool("accents", false, `mavzularning aksent ranglarini JSON ko'rinishida chiqarish: {"mavzu": "#RRGGBB"}`)
 	flag.Parse()
@@ -73,13 +75,13 @@ func main() {
 		}
 		return
 	}
-	if err := run(*tpl, *out, *only, *photos, *language); err != nil {
+	if err := run(*tpl, *out, *only, *photos, *language, *refs); err != nil {
 		fmt.Fprintln(os.Stderr, "preview:", err)
 		os.Exit(1)
 	}
 }
 
-func run(tpl, out, only string, photos bool, language string) error {
+func run(tpl, out, only string, photos bool, language string, refs bool) error {
 	ctx := context.Background()
 	if language != "" {
 		if _, ok := lang.Find(language); !ok {
@@ -112,11 +114,17 @@ func run(tpl, out, only string, photos bool, language string) error {
 	// AI maxsus dizayni: namunaviy spetsifikatsiyalar (-theme custom).
 	if only == generator.ThemeCustom || only == "" && svc == nil {
 		for i, spec := range generator.SampleCustomSpecs() {
-			tmp, err := g.Build(ctx, generator.SampleCustomDeck(spec))
+			deck := generator.SampleCustomDeck(spec)
+			name := fmt.Sprintf("namuna-custom-%d", i+1)
+			if refs {
+				deck.References = generator.SampleReferences()
+				name += refsSuffix
+			}
+			tmp, err := g.Build(ctx, deck)
 			if err != nil {
 				return fmt.Errorf("custom %d: %w", i+1, err)
 			}
-			dst := filepath.Join(out, fmt.Sprintf("namuna-custom-%d.pptx", i+1))
+			dst := filepath.Join(out, name+".pptx")
 			if err := os.Rename(tmp, dst); err != nil {
 				return err
 			}
@@ -138,6 +146,10 @@ func run(tpl, out, only string, photos bool, language string) error {
 			deck.WorkType = lang.Get(language).Labels.TitlePresentation
 			name += "-" + language
 		}
+		if refs {
+			deck.References = generator.SampleReferences()
+			name += refsSuffix
+		}
 		if svc != nil {
 			placed, total, provider := addPhotos(ctx, svc, &deck)
 			fmt.Fprintf(os.Stderr, "%s: %d/%d ta AI rasm (%s)\n", t.ID, placed, total, provider)
@@ -155,6 +167,10 @@ func run(tpl, out, only string, photos bool, language string) error {
 	}
 	return nil
 }
+
+// refsSuffix — adabiyotlar slaydli namuna fayli nomining qo'shimchasi
+// (scripts/design_preview.py oddiy namunalardan foydalanadi — ular o'zgarmaydi).
+const refsSuffix = "-refs"
 
 // photoSuffix — haqiqiy AI rasmli namuna fayli nomining qo'shimchasi
 // (namuna-<mavzu>-ai.pptx; scripts/design_preview.py shunga tayanadi).

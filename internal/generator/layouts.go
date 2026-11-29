@@ -8,6 +8,7 @@ package generator
 
 import (
 	"math"
+	"strings"
 	"unicode/utf8"
 
 	"telegram-presentation-bot/internal/design"
@@ -795,4 +796,66 @@ func layoutConclusion(t *theme, c *canvas, body rect, s *Slide) {
 	}
 	fitTogether(blocks, growList)
 	drawAll(c, blocks)
+}
+
+// ---------------------------------------------------------------------------
+// Foydalanilgan adabiyotlar
+// ---------------------------------------------------------------------------
+
+// maxReferenceItems — adabiyotlar slaydidagi yozuvlar chegarasi (hammasi
+// bitta slaydga sig'ishi kerak).
+const maxReferenceItems = 8
+
+// capReferences bo'sh yozuvlarni tashlaydi va ro'yxatni maxReferenceItems
+// tagacha qisqartiradi.
+func capReferences(refs []string) []string {
+	var out []string
+	for _, r := range refs {
+		if r = strings.TrimSpace(r); r != "" {
+			out = append(out, r)
+		}
+		if len(out) == maxReferenceItems {
+			break
+		}
+	}
+	return out
+}
+
+// layoutReferences — foydalanilgan adabiyotlar: bitta kartochka ichida
+// raqamlangan bibliografik yozuvlar (PowerPoint'ning avtomatik raqamlashi,
+// osilgan xatboshi bilan — ko'chgan qatorlar matn bilan bir chiziqda). Joy
+// ko'p bo'lsa matn biroz kattalashadi, kam bo'lsa kichrayadi; kartochka matn
+// hajmicha va vertikal markazlangan.
+func layoutReferences(t *theme, c *canvas, body rect, refs []string) {
+	if len(refs) == 0 {
+		return
+	}
+	const (
+		padX, padY = 0.45, 0.3
+		hang       = 0.5 // raqam uchun osilgan xatboshi (dyuym)
+		gap        = 12  // yozuvlar orasidagi masofa (pt)
+	)
+	paras := make([]para, len(refs))
+	for i, ref := range refs {
+		p := para{
+			lineSp: 1.05, marL: hang, indent: -hang,
+			bullet: &bullet{autoNum: "arabicPeriod", color: t.inkColor(0), font: t.bodyFont},
+			runs:   []run{t.tx(ref, 16, t.pal.text)},
+		}
+		if i > 0 {
+			p.before = gap
+		}
+		paras[i] = p
+	}
+	// Kartochka butun maydonni egallaganda ichki maydon (kartochka uslubidagi
+	// chiziqlar hisobga olinadi) — matn shunga sig'diriladi.
+	frame := t.cardPad(body, padX, padY)
+	ins := defaultInset
+	scaleParas(paras, fitScale(paras, frame, ins, 0.6, growList))
+	textH := measureText(paras, frame.W-ins[0]-ins[2], 1) + ins[1] + ins[3]
+
+	cardH := min(body.H, textH+body.H-frame.H)
+	card := rect{body.X, body.Y + (body.H-cardH)/2, body.W, cardH}
+	t.card(c, card, -1)
+	c.text(t.cardPad(card, padX, padY), textBody{anchor: "ctr", fit: true, minFit: 0.6, paras: paras})
 }

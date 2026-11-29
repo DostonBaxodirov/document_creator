@@ -30,9 +30,18 @@ import (
 //
 // Rasmli dizaynda katta taqdimot rasmlari reja tayyor bo'lishi bilan
 // (OnOutline), slaydlar matni yozilishini kutmasdan chiziladi.
+//
+// Foydalanuvchi adabiyotlarni so'ragan bo'lsa (Order.References), AI manbalar
+// ro'yxatini ham yozadi va generator yakuniy slayddan oldin "Foydalanilgan
+// adabiyotlar" slaydini chizadi. U so'ralgan slaydlar soniga kiradi — AI bitta
+// mazmunli slaydni kamroq yozadi.
 func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, log *zap.Logger) (*Output, error) {
 	b := s.slides
 	content := b.ContentSlides(o.Volume)
+	extra := o.Volume - content // titul va yakuniy slayd
+	if o.References {
+		content = max(1, content-1)
+	}
 	li := lang.Get(o.Language)
 
 	var (
@@ -68,7 +77,7 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 		Layouts: structure.Layouts, Signature: structure.Signature, Compact: structure.Compact,
 		Language: li.Prompt, Requirements: o.Requirements,
 		OutlineTitle: li.Labels.Plan, ConclusionTitle: li.Labels.Conclusion,
-		Custom: aiDesign.Brief(),
+		Custom: aiDesign.Brief(), References: o.References,
 	}
 	// Katta taqdimotda rasm tavsiflari rejada keladi: rasmlar reja tayyor
 	// bo'lishi bilan, slaydlar matni yozilishi bilan parallel chiziladi.
@@ -102,6 +111,12 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 		Custom:      spec,
 		Lang:        string(li.Code),
 		Slides:      make([]generator.Slide, 0, len(pres.Slides)),
+		References:  pres.References,
+	}
+	if o.References && len(deck.References) == 0 {
+		// Model manbalarga ishonchi komil bo'lmasa ro'yxatni bo'sh qoldirishi
+		// mumkin — taqdimot adabiyotlar slaydisiz chiqadi.
+		log.Warn("AI returned no references")
 	}
 	for _, sl := range pres.Slides {
 		items := make([]generator.Item, len(sl.Items))
@@ -130,7 +145,10 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 		return nil, fmt.Errorf("pptx: %w", err)
 	}
 
-	total := len(deck.Slides) + (o.Volume - content) // + titul va yakuniy slayd
+	total := len(deck.Slides) + extra // + titul va yakuniy slayd
+	if len(deck.References) > 0 {
+		total++ // adabiyotlar slaydi
+	}
 	designName := o.Design
 	if t, ok := generator.FindTheme(o.Design); ok {
 		designName = t.Emoji + " " + t.Name
@@ -145,6 +163,10 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 	}
 	summary := fmt.Sprintf("%d ta slayd · %s", total, designName)
 	fields := []zap.Field{zap.Int("slides", total), zap.String("design", o.Design)}
+	if o.References {
+		summary += fmt.Sprintf(" · 📚 %d manba", len(deck.References))
+		fields = append(fields, zap.Int("references", len(deck.References)))
+	}
 	if custom {
 		summary += fmt.Sprintf(" · %s, %s:%s", tariff.TextModel, tariff.ImageModel, tariff.ImageQuality)
 		fields = append(fields, zap.String("tariff", o.Tariff), zap.String("design_name", aiDesign.Name))

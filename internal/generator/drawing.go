@@ -208,6 +208,9 @@ type bullet struct {
 	color string
 	font  string
 	pct   int // marker o'lchami, matnga nisbatan foizda (0 — 100%)
+	// autoNum — belgi o'rniga avtomatik raqam (DrawingML buAutoNum turi,
+	// masalan "arabicPeriod" — "1.", "2." ...); bo'sh bo'lsa — char.
+	autoNum string
 }
 
 // para — paragraf.
@@ -493,7 +496,11 @@ func writePara(b *strings.Builder, p para) {
 		if font == "" {
 			font = "Arial"
 		}
-		fmt.Fprintf(b, `<a:buFont typeface="%s"/><a:buChar char="%s"/>`, xmlEscape(font), xmlEscape(bu.char))
+		if bu.autoNum != "" {
+			fmt.Fprintf(b, `<a:buFont typeface="%s"/><a:buAutoNum type="%s"/>`, xmlEscape(font), bu.autoNum)
+		} else {
+			fmt.Fprintf(b, `<a:buFont typeface="%s"/><a:buChar char="%s"/>`, xmlEscape(font), xmlEscape(bu.char))
+		}
 	} else {
 		b.WriteString(`<a:buNone/>`)
 	}

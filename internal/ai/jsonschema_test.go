@@ -42,14 +42,16 @@ func slideItem(s map[string]any) map[string]any { return schemaItems(schemaProp(
 // allSchemas — AI'ga yuboriladigan barcha sxemalar (barcha variantlari bilan).
 func allSchemas() map[string]map[string]any {
 	return map[string]map[string]any{
-		"deck":                deckSchema(false, design.AllLayouts),
-		"deck_images":         deckSchema(true, design.AllLayouts),
+		"deck":                deckSchema(false, false, design.AllLayouts),
+		"deck_images":         deckSchema(true, false, design.AllLayouts),
 		"slide":               slideSchema(false, design.AllLayouts),
 		"slide_images":        slideSchema(true, design.AllLayouts),
 		"slides_batch":        slidesBatchSchema(false, design.AllLayouts),
 		"slides_batch_images": slidesBatchSchema(true, design.AllLayouts),
-		"deck_outline":        deckOutlineSchema(false, design.AllLayouts),
-		"deck_outline_images": deckOutlineSchema(true, design.AllLayouts),
+		"deck_outline":        deckOutlineSchema(false, false, design.AllLayouts),
+		"deck_outline_images": deckOutlineSchema(true, false, design.AllLayouts),
+		"deck_references":     deckSchema(true, true, design.AllLayouts),
+		"deck_outline_refs":   deckOutlineSchema(true, true, design.AllLayouts),
 		"outline":             outlineSchema(false),
 		"outline_figures":     outlineSchema(true),
 		"section":             sectionSchema(),
@@ -146,7 +148,7 @@ func TestSchemaPropertyOrder(t *testing.T) {
 	}
 
 	// Ichki obyektlarda ham tartib saqlanadi.
-	raw, err = marshalSchema(deckSchema(true, design.AllLayouts))
+	raw, err = marshalSchema(deckSchema(true, false, design.AllLayouts))
 	if err != nil {
 		t.Fatal(err)
 	}
