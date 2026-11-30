@@ -29,6 +29,10 @@ import (
 type Builders struct {
 	Slides generation.SlidesBuilder
 	Papers generation.PaperBuilder
+	// Forms — rezyume va obyektivka generatori (nil — bu ish turlari xato beradi).
+	Forms generation.FormBuilder
+	// PDF — rezyume va obyektivkaning PDF nusxasi (ixtiyoriy).
+	PDF generation.PDFConverter
 }
 
 // Options — handler sozlamalari.
@@ -41,6 +45,9 @@ type Options struct {
 	DesignPreview string
 	// DocDesignPreview — Word dizaynlari ko'rinishi rasmi (ixtiyoriy).
 	DocDesignPreview string
+	// ResumePreviewDir — rezyume dizaynlari namunalari papkasi: har bir
+	// dizayn uchun <ID>.png (ixtiyoriy; rasmlar to'liq bo'lmasa — albomsiz).
+	ResumePreviewDir string
 	// Images — AI rasm generatsiyasi (ixtiyoriy). nil yoki provayder ulanmagan
 	// bo'lsa, rasmli dizaynlar rasm o'rnida bezakli fon bilan chiqadi.
 	Images generation.ImageService
@@ -100,9 +107,10 @@ type Handler struct {
 
 	// previewID — Telegram serveriga bir marta yuklangan dizaynlar rasmi
 	// identifikatori (keyingi safar fayl qayta yuklanmaydi).
-	previewMu    sync.Mutex
-	previewID    string
-	docPreviewID string // Word dizaynlari rasmi
+	previewMu        sync.Mutex
+	previewID        string
+	docPreviewID     string   // Word dizaynlari rasmi
+	resumePreviewIDs []string // rezyume dizaynlari albomi (ResumeThemes tartibida)
 
 	// Bir foydalanuvchining update'lari parallel kelganda (telebot handlerlarni
 	// alohida goroutine'larda ishga tushiradi) FSM holati buzilmasligi uchun
@@ -128,12 +136,18 @@ func NewHandler(jobsCtx context.Context, sessions SessionStore, aiClient generat
 	for name, t := range opts.Custom {
 		tariffs[name] = t.Tariff
 	}
+	// Rezyume matni va AI dizayni asosiy AI klient orqali (ai.Client
+	// CVWriter ni ham bajaradi; testlardagi soxta AI bajarmasligi mumkin).
+	cvAI, _ := aiClient.(generation.CVWriter)
 	gen := generation.New(generation.Config{
 		AI:      aiClient,
 		Slides:  builders.Slides,
 		Papers:  builders.Papers,
 		Images:  opts.Images,
 		Tariffs: tariffs,
+		Forms:   builders.Forms,
+		CV:      cvAI,
+		PDF:     builders.PDF,
 		Log:     log,
 	})
 	return &Handler{
@@ -172,12 +186,14 @@ func (h *Handler) Register(b *tele.Bot) {
 	b.Handle(tele.OnText, h.onText)
 	b.Handle(tele.OnPhoto, h.onPhoto)       // to'lov cheki
 	b.Handle(tele.OnDocument, h.onDocument) // fayl ko'rinishidagi chek
+	b.Handle(tele.OnContact, h.onContact)   // rezyume: telefon raqami kontakt bilan
 	b.Handle(tele.OnMedia, h.onMedia)
 
 	b.Handle(&tele.Btn{Unique: cbWorkType}, h.onWorkType)
 	b.Handle(&tele.Btn{Unique: cbLanguage}, h.onLanguage)
 	b.Handle(&tele.Btn{Unique: cbDesign}, h.onDesign)
 	b.Handle(&tele.Btn{Unique: cbTariff}, h.onTariff)
+	b.Handle(&tele.Btn{Unique: cbFormReuse}, h.onFormReuse)
 	b.Handle(&tele.Btn{Unique: cbConfirm}, h.onConfirm)
 	b.Handle(&tele.Btn{Unique: cbConfirmBonus}, h.onConfirmBonus)
 	b.Handle(&tele.Btn{Unique: cbReferral}, h.onReferral)

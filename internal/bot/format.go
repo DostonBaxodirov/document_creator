@@ -1,14 +1,11 @@
 package bot
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
 	"strings"
 	"time"
-
-	"go.uber.org/zap"
 
 	"telegram-presentation-bot/internal/textutil"
 )
@@ -98,11 +95,4 @@ func formatBytes(n int64) string {
 func fileExists(path string) bool {
 	st, err := os.Stat(path)
 	return err == nil && !st.IsDir()
-}
-
-// removeFile vaqtinchalik faylni o'chiradi.
-func removeFile(path string, log *zap.Logger) {
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Warn("failed to remove temp file", zap.String("path", path), zap.Error(err))
-	}
 }

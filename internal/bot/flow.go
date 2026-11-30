@@ -186,6 +186,8 @@ func (h *Handler) onText(c tele.Context) error {
 		return c.Send(msgDesignHint, h.designKeyboardFor(s))
 	case StateTariff:
 		return c.Send(msgTariffHint, h.tariffKeyboard(s))
+	case StateFormReuse:
+		return c.Send(formReuseText(s), formReuseKeyboard())
 	case StateConfirm:
 		return h.sendSummary(c, s)
 	case StatePayment:
@@ -208,6 +210,9 @@ func (h *Handler) onText(c tele.Context) error {
 		return c.Send(msgIdle, removeKeyboard())
 	}
 
+	if st.list != nil {
+		return h.handleListStep(ctx, c, s, st, text)
+	}
 	if err := st.apply(h.opts.Limits, s, text); err != nil {
 		var ie *inputError
 		if errors.As(err, &ie) {
@@ -277,7 +282,18 @@ func (h *Handler) onWorkType(c tele.Context) error {
 
 	_ = c.Respond(&tele.CallbackResponse{Text: opt.Name})
 	h.edit(c, fmt.Sprintf("✅ Ish turi: <b>%s</b>", html.EscapeString(opt.Name)))
-	return c.Send(msgChooseLang, languageKeyboard())
+	return c.Send(chooseLangText(s), languageKeyboard())
+}
+
+// chooseLangText til tanlash savoli (ish turiga qarab).
+func chooseLangText(s *storage.Session) string {
+	switch ai.WorkType(s.WorkType) {
+	case ai.WorkResume:
+		return msgChooseLangResume
+	case ai.WorkObjective:
+		return msgChooseLangObjective
+	}
+	return msgChooseLang
 }
 
 // onLanguage ish tili tanlanganda chaqiriladi.
@@ -299,6 +315,12 @@ func (h *Handler) onLanguage(c tele.Context) error {
 	}
 
 	s.Language = string(l.Code)
+	if isForm(s) {
+		// Rezyume va obyektivka: mavzu va hajm yo'q — anketa boshlanadi.
+		_ = c.Respond(&tele.CallbackResponse{Text: l.Name})
+		h.edit(c, fmt.Sprintf("🌐 Til: <b>%s</b>", html.EscapeString(l.Name)))
+		return h.startForm(ctx, c, s)
+	}
 	s.State = string(StateTopic)
 	if err := h.sessions.Save(ctx, s); err != nil {
 		return err
@@ -325,6 +347,23 @@ func (h *Handler) onDesign(c tele.Context) error {
 	d, ok := resolveDesign(s, c.Data())
 	if !ok {
 		return c.Respond(&tele.CallbackResponse{Text: msgStaleButton})
+	}
+	if isResume(s) {
+		// Rezyume: maxsus dizayn tarifsiz (asosiy AI klient), istaklar so'raladi;
+		// tayyor dizaynda — anketa savollari (yoki saqlangan ma'lumotlar bilan
+		// rasm/tasdiqlash).
+		s.Design, s.Tariff = d.id, ""
+		next := d.next
+		if d.id != generator.ResumeThemeCustom {
+			s.Requirements = ""
+			next = afterResumeDesign(s)
+		}
+		_ = c.Respond(&tele.CallbackResponse{Text: d.name})
+		h.removeButtons(c)
+		if err := c.Send("🎨 Dizayn: <b>" + d.label + "</b>"); err != nil {
+			h.log.Debug("failed to send design choice", zap.Error(err))
+		}
+		return h.advance(ctx, c, s, next)
 	}
 	custom := d.id == generator.ThemeCustom
 	if custom && !h.customOn() {
@@ -458,19 +497,16 @@ func (h *Handler) ask(c tele.Context, s *storage.Session, state State) error {
 	if !ok {
 		return fmt.Errorf("qadam topilmadi: %s", state)
 	}
-	markup := removeKeyboard()
-	if st.suggest != nil {
-		if options := st.suggest(h.opts.Limits, s); len(options) > 0 {
-			markup = replyKeyboard(options)
-		}
-	}
-	return c.Send(st.prompt(h.opts.Limits, s), markup)
+	return c.Send(st.prompt(h.opts.Limits, s), h.stepMarkup(st, s))
 }
 
 // sendSummary yig'ilgan ma'lumotlarni tasdiqlash tugmalari bilan yuboradi
 // (taklif bonusi bo'lsa — «🎁 Bonus bilan» va «💳 To'lab» tugmalari).
 func (h *Handler) sendSummary(c tele.Context, s *storage.Session) error {
 	text := summaryText(s)
+	if isForm(s) {
+		text = summaryHeader + h.formDetails(s, true) // PDF nusxa yuborilishi ham ko'rsatiladi
+	}
 	q := h.summaryQuote(c, s)
 	if q != nil {
 		text += "\n" + q.line()
@@ -510,15 +546,25 @@ func (h *Handler) removeButtons(c tele.Context) {
 	}
 }
 
+// summaryHeader — tasdiqlash xulosasining sarlavhasi.
+const summaryHeader = "📋 <b>Ma'lumotlarni tekshiring</b>\n\n"
+
 // summaryText buyurtma ma'lumotlarini HTML ko'rinishida qaytaradi.
 func summaryText(s *storage.Session) string {
-	return "📋 <b>Ma'lumotlarni tekshiring</b>\n\n" + orderDetails(s, maxSummaryRequirements)
+	if isForm(s) {
+		return summaryHeader + formDetailsText(s, true, false)
+	}
+	return summaryHeader + orderDetails(s, maxSummaryRequirements)
 }
 
 // orderDetails buyurtma tafsilotlari (ish turi, til, mavzu, hajm, fayl,
 // talaba ma'lumotlari va talablar) — foydalanuvchi xulosasi va admin xabari
 // uchun. Talablar maxRequirements belgigacha qisqartiriladi.
 func orderDetails(s *storage.Session, maxRequirements int) string {
+	if isForm(s) {
+		// Rezyume va obyektivka: admin xabarida aloqa ma'lumotlarisiz.
+		return formDetailsText(s, false, false)
+	}
 	name := s.WorkType
 	if opt, ok := findWorkType(ai.WorkType(s.WorkType)); ok {
 		name = opt.Name

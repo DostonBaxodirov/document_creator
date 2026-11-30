@@ -92,6 +92,16 @@ func run() error {
 		return err
 	}
 
+	// Rezyume va obyektivkaning PDF nusxasi (LibreOffice o'rnatilgan bo'lsa).
+	var pdf generation.PDFConverter
+	if bin := cfg.Generator.PDFConverter; bin != "" {
+		if c, err := generator.NewPDFConverter(bin, cfg.Generator.PDFTimeout, 2, log); err != nil {
+			log.Info("PDF nusxa o'chirilgan — faqat .docx yuboriladi", zap.Error(err))
+		} else {
+			pdf = c
+		}
+	}
+
 	// Rasmli dizaynlar uchun AI rasm generatsiyasi (bitta provayder — OpenAI).
 	// Kalit bo'lmasa — rasmlarsiz.
 	imageSvc, err := images.New(cfg.AI, cfg.Images, log)
@@ -145,13 +155,15 @@ func run() error {
 	jobsCtx, cancelJobs := context.WithCancel(context.Background())
 	defer cancelJobs()
 
-	handler := bot.NewHandler(jobsCtx, sessions, aiClient, bot.Builders{Slides: pptx, Papers: docx}, log, bot.Options{
+	handler := bot.NewHandler(jobsCtx, sessions, aiClient, bot.Builders{Slides: pptx, Papers: docx, Forms: docx, PDF: pdf}, log, bot.Options{
 		Limits:            cfg.Limits,
 		MaxConcurrentJobs: cfg.Generator.MaxConcurrentJobs,
 		JobTimeout:        cfg.Generator.JobTimeout,
 		// Dizaynlar ko'rinishi rasmi shablon yonida turadi (go run ./cmd/preview bilan yangilanadi).
 		DesignPreview:    filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "designs.png"),
 		DocDesignPreview: filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "doc_designs.png"),
+		// Rezyume dizaynlari namunalari: templates/resume/<dizayn ID>.png (scripts/resume_preview.py).
+		ResumePreviewDir: filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "resume"),
 		Images:           imageService,
 		Billing:          billing,
 		Verifier:         verifier,

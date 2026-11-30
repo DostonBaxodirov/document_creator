@@ -93,6 +93,8 @@ var workTypes = []workTypeOption{
 	{Type: ai.WorkIndependent, Button: "📚 Mustaqil ish — Word", Name: generation.WorkTypeName(ai.WorkIndependent)},
 	{Type: ai.WorkReferat, Button: "📝 Referat — Word", Name: generation.WorkTypeName(ai.WorkReferat)},
 	{Type: ai.WorkPractical, Button: "🛠 Amaliy topshiriq — Word", Name: generation.WorkTypeName(ai.WorkPractical)},
+	{Type: ai.WorkResume, Button: "📄 Rezyume (CV) — 8 ta dizayn", Name: generation.WorkTypeName(ai.WorkResume)},
+	{Type: ai.WorkObjective, Button: "🗂 Obyektivka (ma'lumotnoma)", Name: generation.WorkTypeName(ai.WorkObjective)},
 }
 
 func findWorkType(t ai.WorkType) (workTypeOption, bool) {
@@ -137,6 +139,12 @@ type step struct {
 	suggest func(l config.LimitsConfig, s *storage.Session) []string
 	// apply javobni tekshiradi va sessiyaga yozadi; noto'g'ri bo'lsa *inputError qaytaradi.
 	apply func(l config.LimitsConfig, s *storage.Session, input string) error
+	// list — ro'yxat qadami (ixtiyoriy, cvsteps.go): har bir javob ro'yxatga
+	// qo'shiladi va foydalanuvchi shu qadamda qoladi; «✅ Tayyor» — keyingi qadam.
+	list *listStep
+	// contact — telefon raqamini Telegram kontakti bilan yuborish tugmasi
+	// (suggest dagi variantlar ostida).
+	contact string
 }
 
 // steps — matnli qadamlar jadvali. Yangi qadam qo'shish uchun yangi State
@@ -375,7 +383,8 @@ func (st step) nextState(s *storage.Session) State {
 }
 
 // resetDraft joriy buyurtma maydonlarini tozalaydi. Profil maydonlari
-// (talaba, universitet, tekshiruvchi) keyingi safar taklif qilish uchun qoladi.
+// (talaba, universitet, tekshiruvchi) va anketalar (rezyume, obyektivka —
+// Form) keyingi safar taklif qilish uchun qoladi.
 func resetDraft(s *storage.Session) {
 	s.WorkType = ""
 	s.Language = ""

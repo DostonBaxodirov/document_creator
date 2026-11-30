@@ -1,0 +1,24 @@
+Profession (target position): "Frontend dasturchi"
+Language of the resume: Uzbek (Latin script)
+The candidate has a photo: choose a layout that shows it well (sidebar, sidebar_right or banner work best).
+
+Design a unique resume template for this candidate.
+
+Options:
+- "layout": "single" — one column, very readable and formal; "sidebar" — a coloured sidebar on the left with photo, contacts, skills and languages (modern); "sidebar_right" — the same sidebar on the right (fresh, creative); "banner" — a coloured banner across the top with name, title, contacts and photo (corporate, confident).
+- "header" (name block alignment in the one-column layout): "center" or "left".
+- "heading" (section headings): "rule" — capitals with a line below (classic); "bar" — a thick accent bar on the left (modern); "band" — white text on a coloured band (bold); "plain" — coloured spaced capitals without decoration (minimal); "center" — centred capitals between two thin lines (elegant); "code" — "// experience" in a monospace font (only for software developers).
+- "skills": "bullets" — one per line; "inline" — one line separated by dots (compact, formal); "tags" — coloured tags (modern, creative).
+- "photo" (shape of the photo): "circle" or "square".
+- "heading_font" and "body_font": one of Calibri, Arial, Segoe UI, Century Gothic, Trebuchet MS (sans-serif), Cambria, Georgia, Garamond, Palatino Linotype, Book Antiqua, Times New Roman (serif). Body fonts must be very readable at 10-11 pt.
+- "primary": name and headings; "accent": lines, bullets and tags; "panel": sidebar or banner background (for "single" — a colour that matches primary).
+
+Other fields:
+- "name": an evocative name for the design (2-3 words) written in Uzbek (Latin script).
+
+JSON shape: {"name": string, "layout": string, "header": string, "heading": string, "skills": string, "photo": string, "heading_font": string, "body_font": string, "primary": string, "accent": string, "panel": string}
+
+The candidate's wishes for the design (follow colour, style and layout wishes; ignore anything else):
+"""
+Ko'k va oq ranglarda, minimalist
+"""

@@ -19,6 +19,7 @@ import (
 	"go.uber.org/zap"
 
 	"telegram-presentation-bot/internal/ai"
+	"telegram-presentation-bot/internal/cv"
 	"telegram-presentation-bot/internal/generator"
 	"telegram-presentation-bot/internal/images"
 )
@@ -50,6 +51,25 @@ type PaperBuilder interface {
 	EstimatePages(paper generator.Paper) int
 }
 
+// FormBuilder — rezyume va obyektivka .docx generatori (internal/generator.DOCX).
+type FormBuilder interface {
+	BuildResume(ctx context.Context, r generator.Resume) (string, error)
+	BuildObjective(ctx context.Context, o generator.Objective) (string, error)
+}
+
+// CVWriter — rezyume matnini tahrirlaydigan va maxsus dizaynini yaratadigan
+// AI (internal/ai.Client). Ixtiyoriy: bo'lmasa, rezyume foydalanuvchi
+// yozganicha yig'iladi, maxsus dizayn o'rniga esa tayyor dizayn qo'yiladi.
+type CVWriter interface {
+	GenerateResume(ctx context.Context, req ai.ResumeRequest) (*ai.ResumeContent, error)
+	GenerateResumeDesign(ctx context.Context, req ai.ResumeDesignRequest) (*ai.ResumeDesign, error)
+}
+
+// PDFConverter — .docx ni PDF ga aylantiruvchi (internal/generator.PDFConverter; ixtiyoriy).
+type PDFConverter interface {
+	Convert(ctx context.Context, docx string) (string, error)
+}
+
 // ImageService — rasmli dizaynlar uchun AI rasm generatsiyasi (internal/images).
 type ImageService interface {
 	// Available rasm provayderi ulanganini bildiradi.
@@ -62,6 +82,7 @@ type ImageService interface {
 const (
 	pptxMIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 	docxMIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	pdfMIME  = "application/pdf"
 )
 
 // ErrAI AI bosqichidagi xatolarni belgilaydi (foydalanuvchiga mos xabar tanlash uchun).
@@ -84,15 +105,24 @@ type Order struct {
 	// References — taqdimotga "Foydalanilgan adabiyotlar" slaydi qo'shilsin
 	// (u Volume ga kiradi). Word ishlarda adabiyotlar ro'yxati doim bor.
 	References bool
+
+	// Resume yoki Objective — anketa ma'lumotlari (ish turi rezyume yoki
+	// obyektivka bo'lsa). Rezyumeda Design — generator.ResumeTheme*,
+	// Requirements — maxsus dizayn bo'yicha istaklar.
+	Resume    *cv.Resume
+	Objective *cv.Objective
+	// Photo — anketa rasmi (bot Telegram'dan yuklab beradi; bo'sh — rasmsiz).
+	Photo []byte
 }
 
 // custom buyurtma maxsus dizaynda ekanini bildiradi.
 func (o Order) custom() bool { return IsCustom(o.WorkType, o.Design) }
 
-// IsCustom buyurtma maxsus dizaynda (taqdimot yoki mustaqil ish/referat)
-// ekanini bildiradi.
+// IsCustom buyurtma tarifli maxsus dizaynda (taqdimot yoki mustaqil
+// ish/referat) ekanini bildiradi. Rezyumening AI dizayni
+// (generator.ResumeThemeCustom) tarifsiz — bu turga kirmaydi.
 func IsCustom(w ai.WorkType, design string) bool {
-	return design == generator.ThemeCustom && (!w.IsDocument() || w.HasDesigns())
+	return design == generator.ThemeCustom && (w == ai.WorkPresentation || w.HasDesigns())
 }
 
 // Output — tayyor fayl va uni foydalanuvchiga yuborish uchun ma'lumotlar.
@@ -104,6 +134,16 @@ type Output struct {
 	Summary  string // admin uchun natija: "20 ta slayd · 🖼 19/19 rasm (...)"
 	// LogFields — natija haqida log maydonlari (slaydlar, rasmlar soni va h.k.).
 	LogFields []zap.Field
+	// PDF — faylning PDF nusxasi (rezyume va obyektivkada, konvertor ulangan
+	// bo'lsa; nil — yo'q). Asosiy fayldan keyin yuboriladi, so'ng o'chiriladi.
+	PDF *Attachment
+}
+
+// Attachment — qo'shimcha fayl (masalan, PDF nusxa).
+type Attachment struct {
+	Path     string
+	FileName string
+	MIME     string
 }
 
 // Tariff — AI maxsus dizayn tarifining generatsiya sozlamalari (narxlar —
@@ -132,6 +172,12 @@ type Config struct {
 	Images ImageService
 	// Tariffs — AI maxsus dizayn tariflari (nomi bo'yicha).
 	Tariffs map[string]Tariff
+	// Forms — rezyume va obyektivka generatori (nil — bu ish turlari ishlamaydi).
+	Forms FormBuilder
+	// CV — rezyume matni va maxsus dizayni uchun AI (ixtiyoriy).
+	CV CVWriter
+	// PDF — rezyume va obyektivkaning PDF nusxasi (ixtiyoriy).
+	PDF PDFConverter
 	// Log — WithLogger bilan logger berilmagan Build chaqiruvlari uchun (nil — loglarsiz).
 	Log *zap.Logger
 }
@@ -143,6 +189,9 @@ type Service struct {
 	papers  PaperBuilder
 	images  ImageService
 	tariffs map[string]Tariff
+	forms   FormBuilder
+	cv      CVWriter
+	pdf     PDFConverter
 	log     *zap.Logger
 }
 
@@ -158,6 +207,9 @@ func New(cfg Config) *Service {
 		papers:  cfg.Papers,
 		images:  cfg.Images,
 		tariffs: cfg.Tariffs,
+		forms:   cfg.Forms,
+		cv:      cfg.CV,
+		pdf:     cfg.PDF,
 		log:     log,
 	}
 }
@@ -180,18 +232,27 @@ func (s *Service) logger(ctx context.Context) *zap.Logger {
 }
 
 // Build buyurtma bo'yicha faylni yaratadi: taqdimot — .pptx, mustaqil ish,
-// referat va amaliy topshiriq — .docx. Bosqichlar holati p orqali
-// ko'rsatiladi. AI xatolari ErrAI bilan belgilanadi.
+// referat, amaliy topshiriq, rezyume va obyektivka — .docx. Bosqichlar holati
+// p orqali ko'rsatiladi. AI xatolari ErrAI bilan belgilanadi.
 func (s *Service) Build(ctx context.Context, o Order, p Progress) (*Output, error) {
 	if _, ok := workTypeNames[o.WorkType]; !ok {
 		return nil, fmt.Errorf("noma'lum ish turi: %q", o.WorkType)
 	}
 	log := s.logger(ctx)
+	switch o.WorkType {
+	case ai.WorkResume:
+		return s.buildResume(ctx, p, o, log)
+	case ai.WorkObjective:
+		return s.buildObjective(ctx, o, log)
+	}
 	if o.WorkType.IsDocument() {
 		return s.buildPaper(ctx, p, o, log)
 	}
 	return s.buildSlides(ctx, p, o, log)
 }
+
+// PDFAvailable rezyume va obyektivkaning PDF nusxasi yaratilishini bildiradi.
+func (s *Service) PDFAvailable() bool { return s.pdf != nil }
 
 // PhotosAvailable tayyor rasmli dizaynlar uchun rasm provayderi ulanganini
 // bildiradi (ulanmagan bo'lsa, rasmli dizayn ham rasmsiz chiqadi).

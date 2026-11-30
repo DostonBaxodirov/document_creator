@@ -28,6 +28,13 @@
 //
 // templates/doc_designs.png esa scripts/doc_design_preview.py bilan yangilanadi.
 //
+// Rezyume dizaynlari va obyektivka namunalari — .docx (rasm o'rnida siluet):
+//
+//	go run ./cmd/preview -out ./previews -cv
+//
+// Bot rezyume dizaynini tanlashda yuboradigan templates/resume/*.png rasmlari
+// scripts/resume_preview.py bilan yangilanadi.
+//
 // Mavzularning aksent ranglari (JSON: {"mavzu": "#RRGGBB"}; design_preview.py
 // raqamli doiralarni shu ranglarda chizadi):
 //
@@ -58,11 +65,19 @@ func main() {
 	language := flag.String("lang", "", "yozuvlar tili: uz, uz-cyrl, ru, en (bo'sh — uz)")
 	refs := flag.Bool("refs", false, "yakuniy slayddan oldin \"Foydalanilgan adabiyotlar\" slaydi (namunaviy ro'yxat)")
 	docs := flag.Bool("docs", false, "Word dizaynlari namunalari (.docx): tayyor dizaynlar va maxsus dizayn namunalari")
+	cvs := flag.Bool("cv", false, "rezyume dizaynlari va obyektivka namunalari (.docx)")
 	accents := flag.Bool("accents", false, `mavzularning aksent ranglarini JSON ko'rinishida chiqarish: {"mavzu": "#RRGGBB"}`)
 	flag.Parse()
 
 	if *accents {
 		if err := printAccents(); err != nil {
+			fmt.Fprintln(os.Stderr, "preview:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *cvs {
+		if err := runCV(*out, *language); err != nil {
 			fmt.Fprintln(os.Stderr, "preview:", err)
 			os.Exit(1)
 		}
@@ -256,4 +271,60 @@ func runDocs(out string) error {
 		}
 	}
 	return nil
+}
+
+// runCV har bir rezyume dizaynida namunaviy rezyume (namuna-cv_<id>.docx),
+// maxsus dizayn namunalari (namuna-cv-custom-N.docx) va obyektivka
+// (namuna-obyektivka.docx) yaratadi. language — yozuvlar tili (bo'sh — uz).
+func runCV(out, language string) error {
+	if language != "" {
+		if _, ok := lang.Find(language); !ok {
+			return fmt.Errorf("-lang noto'g'ri: %q (uz, uz-cyrl, ru yoki en)", language)
+		}
+	}
+	if err := os.MkdirAll(out, 0o750); err != nil {
+		return err
+	}
+	g, err := generator.NewDOCX(out, "", zap.NewNop())
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	save := func(tmp, name, label string) error {
+		dst := filepath.Join(out, name+".docx")
+		if err := os.Rename(tmp, dst); err != nil {
+			return err
+		}
+		fmt.Printf("%s\t%s\n", dst, label)
+		return nil
+	}
+	for _, t := range generator.ResumeThemes() {
+		r := generator.SampleResume(t.ID, nil)
+		r.Lang = language
+		tmp, err := g.BuildResume(ctx, r)
+		if err != nil {
+			return fmt.Errorf("%s: %w", t.ID, err)
+		}
+		if err := save(tmp, "namuna-"+t.ID, t.Emoji+" "+t.Name); err != nil {
+			return err
+		}
+	}
+	for i, spec := range generator.SampleResumeSpecs() {
+		r := generator.SampleResume(generator.ResumeThemeCustom, &spec)
+		r.Lang = language
+		tmp, err := g.BuildResume(ctx, r)
+		if err != nil {
+			return fmt.Errorf("cv custom %d: %w", i+1, err)
+		}
+		if err := save(tmp, fmt.Sprintf("namuna-cv-custom-%d", i+1), "✨ "+spec.Name); err != nil {
+			return err
+		}
+	}
+	o := generator.SampleObjective()
+	o.Lang = language
+	tmp, err := g.BuildObjective(ctx, o)
+	if err != nil {
+		return fmt.Errorf("obyektivka: %w", err)
+	}
+	return save(tmp, "namuna-obyektivka", "🗂 Obyektivka")
 }

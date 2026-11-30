@@ -33,6 +33,8 @@ func (h *Handler) guideText() string {
 	b.WriteString("<b>1. Nima tayyorlab beraman?</b>\n")
 	fmt.Fprintf(&b, "📊 <b>Taqdimot</b> — PowerPoint (.pptx), %d–%d slayd\n", l.MinSlides, l.MaxSlides)
 	fmt.Fprintf(&b, "📚 <b>Mustaqil ish</b>, 📝 <b>referat</b> va 🛠 <b>amaliy topshiriq</b> — Word (.docx), %d–%d sahifa\n", l.MinPages, l.MaxPages)
+	fmt.Fprintf(&b, "📄 <b>Rezyume (CV)</b> — Word (.docx), %d ta tayyor dizayn yoki ✨ maxsus dizayn; 🗂 <b>obyektivka</b> — rasmiy shakl, 3×4 rasm bilan\n",
+		len(generator.ResumeThemes()))
 	b.WriteString("🌐 Tillar: o'zbekcha (lotin va kirill), ruscha, inglizcha\n\n")
 
 	b.WriteString("<b>2. Buyurtma berish tartibi</b>\n")
@@ -49,6 +51,8 @@ func (h *Handler) guideText() string {
 		b.WriteString(" va to'lang")
 	}
 	b.WriteString(" — tayyor fayl 1–5 daqiqada keladi\n")
+	b.WriteString("📄 Rezyume va 🗂 obyektivkada mavzu o'rniga ma'lumotlaringizni so'rayman (ism, tajriba, ta'lim ...). " +
+		"Ular saqlanadi — keyingi safar boshqa dizayndagi rezyumeni qayta yozmasdan olasiz\n")
 	if h.feedbackOn() {
 		b.WriteString("💬 Fayldan keyin «" + btnFeedback + "» yoki «" + btnSupport + "» tugmasi bilan adminga yozishingiz mumkin\n")
 	}
@@ -60,6 +64,8 @@ func (h *Handler) guideText() string {
 			formatSum(h.rate(ai.WorkPresentation, storage.KindPlain)), formatSum(h.rate(ai.WorkPresentation, storage.KindPhoto)))
 		fmt.Fprintf(&b, "📚 Mustaqil ish va referat: har bir sahifa — %s\n", formatSum(h.rate(ai.WorkIndependent, storage.KindPlain)))
 		fmt.Fprintf(&b, "🛠 Amaliy topshiriq: %s\n", formatSum(h.rate(ai.WorkPractical, storage.KindPlain)))
+		fmt.Fprintf(&b, "📄 Rezyume (istalgan dizaynda, ✨ maxsus dizayn ham): %s\n", formatSum(h.rate(ai.WorkResume, storage.KindPlain)))
+		fmt.Fprintf(&b, "🗂 Obyektivka: %s\n", formatSum(h.rate(ai.WorkObjective, storage.KindPlain)))
 		// Bepul urinishlar hozircha o'chirilgan — barcha ishlar pullik.
 		// if p := h.opts.Payment; p.FreePhoto > 0 || p.FreePlain > 0 {
 		// 	fmt.Fprintf(&b, "🎁 Birinchi %d ta rasmli va %d ta rasmsiz ish — <b>bepul</b>\n", p.FreePhoto, p.FreePlain)

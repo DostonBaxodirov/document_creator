@@ -109,6 +109,10 @@ func (h *Handler) onPhoto(c tele.Context) error {
 	if ph == nil {
 		return c.Send(msgTextOnly)
 	}
+	// Rezyume yoki obyektivka rasmi kutilayotgan bo'lsa — anketa rasmi.
+	if ok, err := h.tryFormPhoto(c, ph.File, ""); ok {
+		return err
+	}
 	return h.handleReceipt(c, ph.File, fileTypePhoto)
 }
 
@@ -123,6 +127,10 @@ func (h *Handler) onDocument(c tele.Context) error {
 			return c.Send(msgReceiptPhotoOnly)
 		}
 		return c.Send(msgTextOnly)
+	}
+	// Fayl ko'rinishidagi rasm — anketa rasmi (kutilayotgan bo'lsa).
+	if ok, err := h.tryFormPhoto(c, d.File, d.MIME); ok {
+		return err
 	}
 	return h.handleReceipt(c, d.File, fileTypeDoc)
 }

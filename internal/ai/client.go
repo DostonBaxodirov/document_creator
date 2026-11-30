@@ -36,11 +36,24 @@ const (
 	WorkIndependent  WorkType = "independent"  // Mustaqil ish → .docx
 	WorkPractical    WorkType = "practical"    // Amaliy topshiriq → .docx
 	WorkReferat      WorkType = "referat"      // Referat → .docx
+
+	// Anketa hujjatlari — foydalanuvchi kiritgan ma'lumotlar asosida
+	// to'ldiriladi (mavzu va hajm yo'q), natija .docx (internal/cv).
+	WorkResume    WorkType = "resume"    // Rezyume (CV) → .docx
+	WorkObjective WorkType = "objective" // Obyektivka (ma'lumotnoma) → .docx
 )
 
-// IsDocument ish turi matnli hujjat (.docx) ekanini bildiradi.
+// IsDocument ish turi AI yozadigan matnli hujjat (mustaqil ish, referat,
+// amaliy topshiriq — .docx) ekanini bildiradi. Rezyume va obyektivka ham
+// .docx, lekin ular anketa (IsForm) — bu turga kirmaydi.
 func (w WorkType) IsDocument() bool {
 	return w == WorkIndependent || w == WorkPractical || w == WorkReferat
+}
+
+// IsForm ish turi foydalanuvchi ma'lumotlari bilan to'ldiriladigan anketa
+// (rezyume yoki obyektivka) ekanini bildiradi.
+func (w WorkType) IsForm() bool {
+	return w == WorkResume || w == WorkObjective
 }
 
 // HasDesigns Word ish uchun dizayn tanlanishini bildiradi (mustaqil ish va

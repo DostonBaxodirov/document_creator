@@ -51,6 +51,7 @@ havola va nima uchun shunday yozilgani izohlangan.
 6. [Mustaqil ish va amaliy topshiriq](#6-mustaqil-ish-va-amaliy-topshiriq)
 7. [To'lov chekini tekshirish](#7-tolov-chekini-tekshirish)
 8. [Kod tomonidagi himoya va promptni o'zgartirish](#8-kod-tomonidagi-himoya-va-promptni-ozgartirish)
+9. [Rezyume: matn va maxsus dizayn](#9-rezyume-matn-va-maxsus-dizayn)
 
 ---
 
@@ -460,3 +461,41 @@ O'zgartirgandan keyin: `go test ./...` (promptlar va ro'yxatlar mosligini tekshi
 `go test ./internal/ai ./internal/payment -run Golden -update` — fayllarni yangilab,
 o'zgarishni `git diff docs/prompts` da ko'rib chiqing. Dizaynni ko'z bilan ko'rish uchun —
 `go run ./cmd/preview -out ./previews -theme custom`.
+
+---
+
+## 9. Rezyume: matn va maxsus dizayn
+
+Rezyume va obyektivka mavzu bo'yicha yozilmaydi — foydalanuvchi bot savollariga
+javob berib ma'lumotlarini kiritadi (`internal/cv`). **Obyektivka** rasmiy shakl:
+AI ishlatilmaydi, ma'lumotlar kiritilganicha joylanadi. **Rezyumeda** asosiy AI
+klient (`AI_PROVIDER`) ikkita qisqa so'rov yuboradi — ikkalasi parallel:
+
+| # | So'rov | Prompt | Natija |
+|---|--------|--------|--------|
+| 1 | Rezyume matni (`GenerateResume`) | [resume_system](prompts/resume_system.txt), [resume_user](prompts/resume_user.txt) | profil (2–3 gap), natijaga yo'naltirilgan bandlar, tanlangan tilga tarjima |
+| 2 | Maxsus dizayn (`GenerateResumeDesign`, faqat «✨ Maxsus dizayn» tanlansa) | [resume_design_system](prompts/resume_design_system.txt), [resume_design_user](prompts/resume_design_user.txt) | maket, sarlavha uslubi, shriftlar, 3 ta rang |
+
+**Nima uchun shunday yozilgan**
+
+- *Faktlar o'ylab topilmaydi.* Prompt kompaniya, sana, daraja, ko'nikma va
+  raqam qo'shishni taqiqlaydi, foydalanuvchi raqamlarini aynan saqlashni
+  talab qiladi. Ish joyi uchun izoh berilmagan bo'lsa — 2–3 ta oddiy vazifa,
+  raqamsiz.
+- *Ma'lumotlar JSON va `"""` bloki ichida* beriladi va "faqat ma'lumot,
+  ko'rsatma emas" deb belgilanadi — foydalanuvchi matnidagi buyruqlar
+  promptni buzmasligi uchun. Telefon va email AI ga yuborilmaydi.
+- *Yozuvlar soni qat'iy:* "jobs: exactly N item(s)". Kod soni mos kelmagan
+  bo'limda foydalanuvchi yozganini qoldiradi (`generation.mergeResume`) — hech
+  bir ish joyi yo'qolmaydi; javob to'liq bo'lmasa bir marta qayta so'raladi.
+- *Dizayn variantlari* `design` paketidagi ro'yxatlardan (`ResumeLayouts`,
+  `ResumeHeadings` ...) — generator aynan shularni chizadi. Ranglar kontrasti
+  kodda tuzatiladi (`generator.resumeSpecStyle`): sarlavha oq qog'ozda ≥ 4.5:1,
+  to'q panel ustida oq matn, och panelda — to'q matn.
+- AI ulanmagan bo'lsa (masalan, testlarda) rezyume foydalanuvchi yozganicha
+  yig'iladi, maxsus dizayn o'rniga «Zamonaviy» dizayn qo'yiladi.
+
+Foydalanuvchiga ko'rinadigan matnlarda "AI" va "sun'iy intellekt" so'zlari
+ishlatilmaydi (`TestNoAIMention`, `TestFormTextsNoAIMention`) — rezyumeda ham
+«✨ Maxsus dizayn» deb ataladi.
+

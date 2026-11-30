@@ -73,6 +73,12 @@ type Session struct {
 	// tozalanadi. Ustunlar 00004 migratsiyasida qo'shilgan.
 	FeedbackKind    string `gorm:"size:16"`
 	FeedbackOrderID *uint
+
+	// Form — rezyume va obyektivka anketalari (internal/cv.Form, JSON).
+	// Buyurtma yetkazilgach ham saqlanadi: keyingi safar foydalanuvchi
+	// ma'lumotlarni qayta kiritmasdan boshqa dizaynda olishi mumkin. Ustun
+	// 00005 migratsiyasida qo'shilgan.
+	Form string `gorm:"type:text"`
 }
 
 // SessionRepository sessiyalarni PostgreSQL da saqlaydi.
