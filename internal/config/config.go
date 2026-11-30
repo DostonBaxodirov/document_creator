@@ -263,6 +263,10 @@ type GeneratorConfig struct {
 	DocumentHeader    string        // .docx titul varag'ining eng yuqori qatori (bo'sh bo'lsa — chiqarilmaydi)
 	MaxConcurrentJobs int           // bir vaqtda bajariladigan generatsiyalar soni
 	JobTimeout        time.Duration // bitta generatsiya (AI + PPTX + yuborish) uchun maksimal vaqt
+	// PDFConverter — rezyume va obyektivkaning PDF nusxasi uchun LibreOffice
+	// buyrug'i (soffice). Bo'sh ("-") — o'chirilgan; topilmasa — faqat .docx.
+	PDFConverter string
+	PDFTimeout   time.Duration // bitta faylni PDF ga aylantirish vaqti
 }
 
 // LimitsConfig — foydalanuvchi kiritadigan qiymatlar chegaralari.
@@ -286,6 +290,8 @@ type PaymentConfig struct {
 	PriceSlidePlain int // rasmsiz dizayndagi bitta slayd narxi, so'mda
 	PriceDocument   int // amaliy topshiriq (Word) narxi, so'mda (qat'iy)
 	PricePage       int // mustaqil ish va referat: bitta sahifa narxi, so'mda
+	PriceResume     int // rezyume narxi, so'mda (qat'iy; tayyor va AI maxsus dizaynda bir xil)
+	PriceObjective  int // obyektivka narxi, so'mda (qat'iy)
 	// Bepul urinishlar hozircha o'chirilgan — barcha ishlar pullik.
 	// FreePhoto       int // har bir foydalanuvchiga beriladigan bepul rasmli urinishlar soni
 	// FreePlain       int // bepul rasmsiz urinishlar soni
@@ -319,6 +325,8 @@ func paymentConfig(p *parser, ai AIConfig) PaymentConfig {
 		PriceSlidePlain: p.int("PRICE_SLIDE_PLAIN", 250),
 		PriceDocument:   p.int("PRICE_DOCUMENT", 7000),
 		PricePage:       p.int("PRICE_PAGE", 200),
+		PriceResume:     p.int("PRICE_RESUME", 3000),
+		PriceObjective:  p.int("PRICE_OBJECTIVE", 3000),
 		// Bepul urinishlar hozircha o'chirilgan — barcha ishlar pullik.
 		// FreePhoto:     p.int("FREE_PHOTO", 1),
 		// FreePlain:     p.int("FREE_PLAIN", 1),
@@ -338,8 +346,9 @@ func (c PaymentConfig) validate() []error {
 	if n := len(textutil.Digits(c.CardNumber)); n < 16 || n > 19 {
 		add("PAYMENT_ENABLED=true uchun PAYMENT_CARD_NUMBER majburiy (16–19 ta raqam)")
 	}
-	if c.PriceSlidePhoto <= 0 || c.PriceSlidePlain <= 0 || c.PriceDocument <= 0 || c.PricePage <= 0 {
-		add("PRICE_SLIDE_PHOTO, PRICE_SLIDE_PLAIN, PRICE_DOCUMENT va PRICE_PAGE musbat bo'lishi kerak")
+	if c.PriceSlidePhoto <= 0 || c.PriceSlidePlain <= 0 || c.PriceDocument <= 0 || c.PricePage <= 0 ||
+		c.PriceResume <= 0 || c.PriceObjective <= 0 {
+		add("PRICE_SLIDE_PHOTO, PRICE_SLIDE_PLAIN, PRICE_DOCUMENT, PRICE_PAGE, PRICE_RESUME va PRICE_OBJECTIVE musbat bo'lishi kerak")
 	}
 	// Bepul urinishlar hozircha o'chirilgan — barcha ishlar pullik.
 	// if c.FreePhoto < 0 || c.FreePlain < 0 {
@@ -433,6 +442,8 @@ func Load() (*Config, error) {
 			DocumentHeader:    p.optionalStr("DOCUMENT_HEADER", "O'ZBEKISTON RESPUBLIKASI OLIY TA'LIM, FAN VA INNOVATSIYALAR VAZIRLIGI"),
 			MaxConcurrentJobs: p.int("MAX_CONCURRENT_JOBS", 4),
 			JobTimeout:        p.duration("JOB_TIMEOUT", 15*time.Minute),
+			PDFConverter:      p.optionalStr("PDF_CONVERTER", "soffice"),
+			PDFTimeout:        p.duration("PDF_TIMEOUT", 60*time.Second),
 		},
 		Limits: LimitsConfig{
 			MinSlides: p.int("MIN_SLIDES", 5),

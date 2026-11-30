@@ -20,6 +20,8 @@ var workTypeNames = map[ai.WorkType]string{
 	ai.WorkIndependent:  "Mustaqil ish",
 	ai.WorkReferat:      "Referat",
 	ai.WorkPractical:    "Amaliy topshiriq",
+	ai.WorkResume:       "Rezyume (CV)",
+	ai.WorkObjective:    "Obyektivka",
 }
 
 // WorkTypeName ish turining foydalanuvchiga ko'rinadigan nomi: "Slayd

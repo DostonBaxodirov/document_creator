@@ -16,6 +16,7 @@ import (
 	"telegram-presentation-bot/internal/generation"
 	"telegram-presentation-bot/internal/generator"
 	"telegram-presentation-bot/internal/storage"
+	"telegram-presentation-bot/internal/textutil"
 )
 
 // Narx birliklari (foydalanuvchiga ko'rinadi).
@@ -38,6 +39,8 @@ type priceInfo struct {
 // taqdimot sifatida hisoblanadi.
 func priceUnit(w ai.WorkType) string {
 	switch {
+	case w.IsForm():
+		return ""
 	case !w.IsDocument():
 		return unitSlide
 	case w == ai.WorkPractical:
@@ -54,6 +57,12 @@ func (h *Handler) rate(w ai.WorkType, kind string) int {
 		return h.slideRate(kind)
 	case unitPage:
 		return h.pageRate(kind)
+	}
+	switch w {
+	case ai.WorkResume:
+		return h.opts.Payment.PriceResume
+	case ai.WorkObjective:
+		return h.opts.Payment.PriceObjective
 	}
 	return h.opts.Payment.PriceDocument
 }
@@ -91,6 +100,9 @@ func (h *Handler) paymentsOn() bool {
 // yoki Word ish) — "ai_<tarif>", rasmli dizayndagi taqdimot — "photo",
 // rasmsiz taqdimot va tayyor dizayndagi Word ishlar — "plain".
 func orderKind(s *storage.Session) string {
+	if isForm(s) {
+		return storage.KindPlain // rezyume (AI dizaynda ham) va obyektivka — qat'iy narx
+	}
 	if isCustom(s) {
 		return storage.AIKind(s.Tariff)
 	}
@@ -170,6 +182,8 @@ func (h *Handler) pricingText() string {
 		"mustaqil ish va referat — har bir sahifa %s, amaliy topshiriq — %s.",
 		formatSum(h.rate(ai.WorkPresentation, storage.KindPlain)), formatSum(h.rate(ai.WorkPresentation, storage.KindPhoto)),
 		formatSum(h.rate(ai.WorkIndependent, storage.KindPlain)), formatSum(h.rate(ai.WorkPractical, storage.KindPlain)))
+	s += fmt.Sprintf("\n📄 Rezyume — %s (8 ta dizayn yoki ✨ maxsus dizayn), 🗂 obyektivka — %s.",
+		formatSum(h.rate(ai.WorkResume, storage.KindPlain)), formatSum(h.rate(ai.WorkObjective, storage.KindPlain)))
 	if h.customOn() {
 		var parts []string
 		for _, name := range h.customTariffs() {
@@ -434,7 +448,7 @@ func newOrder(u *storage.User, s *storage.Session, kind string, price int) *stor
 // fillOrder buyurtmaga sessiyadagi ma'lumotlar nusxasini yozadi.
 func fillOrder(o *storage.Order, s *storage.Session) {
 	o.WorkType = s.WorkType
-	o.Topic = s.Topic
+	o.Topic = textutil.TruncateHard(sessionTopic(s), 500)
 	o.Volume = s.Volume
 	o.Design = s.Design
 	o.Language = s.Language
@@ -442,6 +456,10 @@ func fillOrder(o *storage.Order, s *storage.Session) {
 	o.StudentName = s.StudentName
 	o.University = s.University
 	o.TeacherName = s.TeacherName
+	if isForm(s) {
+		// Anketada talaba ma'lumotlari yo'q — buyurtmada egasining ismi.
+		o.StudentName, o.University, o.TeacherName = textutil.TruncateHard(formName(s), 120), "", ""
+	}
 }
 
 // orderLabel buyurtmaning qisqa tavsifi: "Slayd (taqdimot), rasmli dizayn".
@@ -453,7 +471,7 @@ func orderLabel(workType, kind string) string {
 	if tariff, ok := storage.KindTariff(kind); ok {
 		return name + ", ✨ Maxsus dizayn — " + generation.TariffName(tariff)
 	}
-	if ai.WorkType(workType).IsDocument() {
+	if w := ai.WorkType(workType); w.IsDocument() || w.IsForm() {
 		return name
 	}
 	if kind == storage.KindPhoto {

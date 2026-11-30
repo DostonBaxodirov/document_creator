@@ -70,7 +70,12 @@ func (h *Handler) runJob(ctx context.Context, j *job, s *storage.Session) {
 
 	out, err := h.generate(ctx, chat, s, log)
 	if out != nil {
-		defer removeFile(out.Path, log) // vaqtinchalik fayl har qanday holatda o'chiriladi
+		// Vaqtinchalik fayllar (asosiy va PDF nusxa) har qanday holatda o'chiriladi.
+		defer func() {
+			for _, err := range generation.RemoveOutput(&out.Output) {
+				log.Warn("failed to remove temp file", zap.Error(err))
+			}
+		}()
 	}
 	if err != nil {
 		h.finishWithError(s, chat, log, err, j.byUser.Load())
@@ -116,8 +121,13 @@ func (h *Handler) generate(ctx context.Context, chat *tele.Chat, s *storage.Sess
 	stopAction := h.keepUploadAction(ctx, chat)
 	defer stopAction()
 
-	// 2. AI + fayl: ish turiga qarab taqdimot yoki hujjat.
-	res, err := h.gen.Build(generation.WithLogger(ctx, log), orderOf(s), progress)
+	// 2. AI + fayl: ish turiga qarab taqdimot yoki hujjat. Anketa rasmi
+	// (rezyume, obyektivka) Telegram'dan shu yerda yuklab olinadi.
+	order := orderOf(s)
+	if id := formPhoto(s); id != "" && (!isResume(s) || resumeNeedsPhoto(s)) {
+		order.Photo = h.downloadPhoto(id, log)
+	}
+	res, err := h.gen.Build(generation.WithLogger(ctx, log), order, progress)
 	if err != nil {
 		return nil, err
 	}
@@ -142,6 +152,14 @@ func (h *Handler) generate(ctx context.Context, chat *tele.Chat, s *storage.Sess
 		out.delivered = &tele.StoredMessage{MessageID: strconv.Itoa(sent.ID), ChatID: chat.ID}
 	}
 	log.Info("document sent", append([]zap.Field{zap.String("file_name", doc.FileName)}, out.LogFields...)...)
+	// PDF nusxa (rezyume va obyektivka) — asosiy fayldan keyin; yuborilmasa
+	// ham ish tayyor hisoblanadi (asosiy fayl yetkazilgan).
+	if p := out.PDF; p != nil {
+		pdf := &tele.Document{File: tele.FromDisk(p.Path), FileName: p.FileName, MIME: p.MIME, Caption: "📎 PDF nusxa"}
+		if _, err := h.bot.Send(chat, pdf); err != nil {
+			log.Warn("failed to send pdf copy", zap.Error(err))
+		}
+	}
 	return out, nil
 }
 
@@ -155,7 +173,7 @@ type output struct {
 
 // orderOf sessiyadagi ma'lumotlardan generatsiya buyurtmasini tuzadi.
 func orderOf(s *storage.Session) generation.Order {
-	return generation.Order{
+	o := generation.Order{
 		WorkType:     ai.WorkType(s.WorkType),
 		Topic:        s.Topic,
 		Language:     s.Language,
@@ -168,6 +186,15 @@ func orderOf(s *storage.Session) generation.Order {
 		Volume:       s.Volume,
 		References:   s.WithReferences,
 	}
+	switch ai.WorkType(s.WorkType) {
+	case ai.WorkResume:
+		r := resumeOf(s)
+		o.Resume = &r
+	case ai.WorkObjective:
+		ob := objectiveOf(s)
+		o.Objective = &ob
+	}
+	return o
 }
 
 // finishWithSuccess sessiyani yakunlaydi, statistikani yangilaydi va xarid
@@ -289,7 +316,10 @@ func (h *Handler) keepUploadAction(ctx context.Context, chat *tele.Chat) (stop f
 
 // waitMessage generatsiya boshlanganda yuboriladigan kutish xabari (ish turiga qarab).
 func waitMessage(workType string) string {
-	if ai.WorkType(workType).IsDocument() {
+	switch w := ai.WorkType(workType); {
+	case w.IsForm():
+		return msgGeneratingForm
+	case w.IsDocument():
 		return msgGeneratingDoc
 	}
 	return msgGeneratingDeck

@@ -677,6 +677,7 @@ type docFontInfo struct{ family, panose, alt string }
 var docFonts = map[string]docFontInfo{
 	"Times New Roman":   {"roman", "02020603050405020304", ""},
 	"Courier New":       {"modern", "02070309020205020404", ""},
+	"Consolas":          {"modern", "020B0609020204030204", "Menlo"},
 	"Cambria":           {"roman", "02040503050406030204", ""},
 	"Georgia":           {"roman", "02040502050405020303", ""},
 	"Palatino Linotype": {"roman", "02040502050505030304", "Palatino"},

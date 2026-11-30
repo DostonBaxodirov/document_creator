@@ -30,6 +30,8 @@ var (
 	ImageStage = Stage{Icon: "🖼", First: "Rasmlar chizilmoqda...", Writing: "Rasmlar chizilmoqda...", Last: "Slaydlar tayyorlanmoqda..."}
 	// DocImageStage — Word ish rasmlarini chizish bosqichi.
 	DocImageStage = Stage{Icon: "🖼", First: "Rasmlar chizilmoqda...", Writing: "Rasmlar chizilmoqda...", Last: "Hujjat tayyorlanmoqda..."}
+	// ResumeStage — rezyume matnini AI tahrirlash bosqichi.
+	ResumeStage = Stage{Icon: "✍️", First: "Rezyume matni tahrirlanmoqda...", Writing: "Rezyume matni tahrirlanmoqda...", Last: "Fayl tayyorlanmoqda..."}
 	// DesignStage — dizayn konsepsiyasini yaratish bosqichi.
 	DesignStage = Stage{Icon: "🎨", First: "Mavzuga mos dizayn yaratilmoqda...", Writing: "Dizayn yaratilmoqda...", Last: "Dizayn tayyor"}
 )

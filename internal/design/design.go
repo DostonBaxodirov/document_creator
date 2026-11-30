@@ -187,6 +187,64 @@ type DocSpec struct {
 }
 
 // ---------------------------------------------------------------------------
+// Rezyume uchun AI maxsus dizayni
+// ---------------------------------------------------------------------------
+
+// Rezyume dizayn variantlari.
+const (
+	ResumeLayoutSingle       = "single"        // bitta ustun
+	ResumeLayoutSidebar      = "sidebar"       // chapda rangli yon panel (rasm, aloqa, ko'nikmalar)
+	ResumeLayoutSidebarRight = "sidebar_right" // o'ngda rangli yon panel
+	ResumeLayoutBanner       = "banner"        // tepada rangli banner (ism, lavozim, rasm)
+
+	ResumeHeaderCenter = "center" // ism va aloqa markazda
+	ResumeHeaderLeft   = "left"   // ism va aloqa chapda
+
+	ResumeHeadingRule   = "rule"   // katta harflar, ostida chiziq
+	ResumeHeadingBar    = "bar"    // chapda qalin rangli chiziq
+	ResumeHeadingBand   = "band"   // rangli lenta ustida oq matn
+	ResumeHeadingPlain  = "plain"  // rangli katta harflar, bezaksiz
+	ResumeHeadingCenter = "center" // markazda, tepasida va ostida ingichka chiziq
+	ResumeHeadingCode   = "code"   // "// TAJRIBA" — dasturchilar uslubi
+
+	ResumeSkillsBullets = "bullets" // har biri alohida qatorda
+	ResumeSkillsInline  = "inline"  // bitta qatorda, nuqta bilan ajratilgan
+	ResumeSkillsTags    = "tags"    // rangli teglar
+
+	ResumePhotoCircle = "circle"
+	ResumePhotoSquare = "square"
+)
+
+// Rezyume dizayn variantlari ro'yxatlari.
+var (
+	ResumeLayouts  = []string{ResumeLayoutSingle, ResumeLayoutSidebar, ResumeLayoutSidebarRight, ResumeLayoutBanner}
+	ResumeHeaders  = []string{ResumeHeaderCenter, ResumeHeaderLeft}
+	ResumeHeadings = []string{ResumeHeadingRule, ResumeHeadingBar, ResumeHeadingBand, ResumeHeadingPlain,
+		ResumeHeadingCenter, ResumeHeadingCode}
+	ResumeSkills = []string{ResumeSkillsBullets, ResumeSkillsInline, ResumeSkillsTags}
+	ResumePhotos = []string{ResumePhotoCircle, ResumePhotoSquare}
+	// ResumeFonts — rezyume shriftlari (Windows/Office'da mavjud).
+	ResumeFonts = []string{"Calibri", "Arial", "Segoe UI", "Century Gothic", "Trebuchet MS",
+		"Cambria", "Georgia", "Garamond", "Palatino Linotype", "Book Antiqua", "Times New Roman"}
+)
+
+// ResumeSpec — AI yaratgan rezyume dizayni (qiymatlar generator tomonidan
+// tekshiriladi va tuzatiladi).
+type ResumeSpec struct {
+	Name        string
+	Layout      string // ResumeLayouts
+	Header      string // ResumeHeaders
+	Heading     string // ResumeHeadings
+	Skills      string // ResumeSkills
+	Photo       string // ResumePhotos (rasm bo'lsa)
+	HeadingFont string
+	BodyFont    string
+	Primary     string // ism va sarlavhalar rangi ("#RRGGBB")
+	Accent      string // chiziqlar, teglar va urg'ular
+	Panel       string // yon panel yoki banner foni
+}
+
+// ---------------------------------------------------------------------------
 // Ranglar
 // ---------------------------------------------------------------------------
 

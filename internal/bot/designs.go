@@ -23,6 +23,15 @@ type designChoice struct {
 // maxsus dizayn — tarif tanlashga, tayyor dizaynlar — talaba ma'lumotlariga o'tadi.
 func resolveDesign(s *storage.Session, data string) (designChoice, bool) {
 	switch {
+	case isResume(s):
+		// Rezyume: keyingi qadam onDesign da aniqlanadi (afterResumeDesign).
+		if data == generator.ResumeThemeCustom {
+			return designChoice{id: data, name: resumeCustomLabel, label: resumeCustomLabel, next: StateCVWishes}, true
+		}
+		if t, ok := generator.FindResumeTheme(data); ok {
+			return designChoice{id: t.ID, name: t.Name, label: t.Emoji + " " + html.EscapeString(t.Name), next: StateCVName}, true
+		}
+		return designChoice{}, false
 	case data == generator.ThemeCustom:
 		return designChoice{id: data, name: customLabel, label: customLabel, next: StateTariff}, true
 	case isDoc(s):
@@ -37,8 +46,15 @@ func resolveDesign(s *storage.Session, data string) (designChoice, bool) {
 	return designChoice{}, false
 }
 
+// resumeCustomLabel — rezyumening maxsus dizayni nomi (foydalanuvchiga
+// ko'rinadigan matnlarda "AI" so'zi ishlatilmaydi — TestNoAIMention).
+const resumeCustomLabel = "✨ Maxsus dizayn"
+
 // designKeyboardFor ish turiga mos dizayn tugmalari.
 func (h *Handler) designKeyboardFor(s *storage.Session) *tele.ReplyMarkup {
+	if isResume(s) {
+		return resumeDesignKeyboard()
+	}
 	if isDoc(s) {
 		return docDesignKeyboard(h.customOn())
 	}
@@ -48,6 +64,9 @@ func (h *Handler) designKeyboardFor(s *storage.Session) *tele.ReplyMarkup {
 // askDesign dizayn tanlash xabarini yuboradi: dizaynlar ko'rinishi rasmi
 // (bo'lsa) va har bir dizayn uchun tugma. Word ishlar uchun — Word dizaynlari.
 func (h *Handler) askDesign(c tele.Context, s *storage.Session) error {
+	if isResume(s) {
+		return h.askResumeDesign(c)
+	}
 	text, path, cache := designPrompt(h.customOn()), h.opts.DesignPreview, &h.previewID
 	if isDoc(s) {
 		text, path, cache = docDesignPrompt(h.customOn()), h.opts.DocDesignPreview, &h.docPreviewID

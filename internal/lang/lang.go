@@ -47,6 +47,65 @@ type Labels struct {
 	// O'zbekcha (lotin) qiymati DOCUMENT_HEADER ning standart qiymati bilan bir
 	// xil: sozlamada standart nom turgan bo'lsa, boshqa tillarda tarjimasi chiqadi.
 	Ministry string
+
+	// CV — rezyume bo'limlari va yozuvlari.
+	CV CVLabels
+	// Obj — obyektivka (ma'lumotnoma) yozuvlari.
+	Obj ObjLabels
+}
+
+// CVLabels — rezyumedagi qotirilgan yozuvlar.
+type CVLabels struct {
+	Profile    string // "O'zim haqimda"
+	Experience string // "Ish tajribasi"
+	Education  string // "Ta'lim"
+	Skills     string // "Ko'nikmalar"
+	Languages  string // "Tillar"
+	Courses    string // "Sertifikatlar va kurslar"
+	Contacts   string // "Aloqa"
+	Phone      string // kontakt yozuvlari (yon panelda)
+	Email      string
+	City       string
+	Links      string
+	FileName   string // fayl nomi boshi: "Rezyume"
+}
+
+// ObjLabels — obyektivkadagi qotirilgan yozuvlar (rasmiy shakl maydonlari).
+type ObjLabels struct {
+	Title         string // "MA'LUMOTNOMA"
+	BirthDate     string // "Tug'ilgan yili:"
+	BirthPlace    string
+	Nationality   string
+	Party         string
+	Education     string
+	Graduated     string
+	Specialty     string
+	Degree        string
+	AcademicTitle string
+	Languages     string
+	Military      string
+	Awards        string
+	Deputy        string
+	Work          string // "MEHNAT FAOLIYATI"
+	// RelativesTitle — ikkinchi sahifa sarlavhasi (fmt, %s — F.I.Sh.):
+	// "%sning yaqin qarindoshlari haqida"; RelativesHeading — uning ostidagi
+	// "MA'LUMOT" (HeadingFirst — rus va ingliz tillarida: avval "СВЕДЕНИЯ",
+	// so'ng "о близких родственниках ...").
+	RelativesTitle   string
+	RelativesHeading string
+	HeadingFirst     bool
+	// Qarindoshlar jadvali ustunlari.
+	Relation, Name, Birth, Job, Address string
+
+	None    string // bo'sh maydon: "yo'q"
+	NoParty string // bo'sh partiyaviylik: "partiyasiz"
+	// Yillar: YearOne — bitta yil ("%s-y."), YearRange — davr ("%s-%s yy."),
+	// Present — "hozirgi vaqtgacha" qisqartmasi ("h.v.").
+	YearOne   string
+	YearRange string
+	Present   string
+	Photo     string // rasm o'rni yozuvi: "3×4 rasm"
+	FileName  string // fayl nomi boshi: "Obyektivka"
 }
 
 // Info — bitta til haqida ma'lumot.
@@ -71,6 +130,25 @@ var all = []Info{
 			TitlePresentation: "TAQDIMOT", TitleIndependent: "MUSTAQIL ISH", TitlePractical: "AMALIY TOPSHIRIQ",
 			TitleReferat: "REFERAT", FigureFormat: "%d-rasm.",
 			Ministry: "O'ZBEKISTON RESPUBLIKASI OLIY TA'LIM, FAN VA INNOVATSIYALAR VAZIRLIGI",
+			CV: CVLabels{
+				Profile: "O'zim haqimda", Experience: "Ish tajribasi", Education: "Ta'lim", Skills: "Ko'nikmalar",
+				Languages: "Tillar", Courses: "Sertifikatlar va kurslar", Contacts: "Aloqa",
+				Phone: "Telefon", Email: "Email", City: "Manzil", Links: "Havolalar", FileName: "Rezyume",
+			},
+			Obj: ObjLabels{
+				Title: "MA'LUMOTNOMA", BirthDate: "Tug'ilgan yili:", BirthPlace: "Tug'ilgan joyi:",
+				Nationality: "Millati:", Party: "Partiyaviyligi:", Education: "Ma'lumoti:", Graduated: "Tamomlagan:",
+				Specialty: "Ma'lumoti bo'yicha mutaxassisligi:", Degree: "Ilmiy darajasi:", AcademicTitle: "Ilmiy unvoni:",
+				Languages: "Qaysi chet tillarini biladi:", Military: "Harbiy (maxsus) unvoni:",
+				Awards:         "Davlat mukofotlari bilan taqdirlanganmi (qanaqa):",
+				Deputy:         "Xalq deputatlari respublika, viloyat, shahar va tuman Kengashi deputatimi yoki boshqa saylanadigan organlarning a'zosimi (to'liq ko'rsatilishi lozim):",
+				Work:           "MEHNAT FAOLIYATI",
+				RelativesTitle: "%sning yaqin qarindoshlari haqida", RelativesHeading: "MA'LUMOT",
+				Relation: "Qarindoshligi", Name: "Familiyasi, ismi va otasining ismi", Birth: "Tug'ilgan yili va joyi",
+				Job: "Ish joyi va lavozimi", Address: "Turar joyi",
+				None: "yo'q", NoParty: "partiyasiz", YearOne: "%s-y.", YearRange: "%s-%s yy.", Present: "h.v.",
+				Photo: "3×4 rasm", FileName: "Obyektivka",
+			},
 		},
 	},
 	{
@@ -84,6 +162,25 @@ var all = []Info{
 			TitlePresentation: "ТАҚДИМОТ", TitleIndependent: "МУСТАҚИЛ ИШ", TitlePractical: "АМАЛИЙ ТОПШИРИҚ",
 			TitleReferat: "РЕФЕРАТ", FigureFormat: "%d-расм.",
 			Ministry: "ЎЗБЕКИСТОН РЕСПУБЛИКАСИ ОЛИЙ ТАЪЛИМ, ФАН ВА ИННОВАЦИЯЛАР ВАЗИРЛИГИ",
+			CV: CVLabels{
+				Profile: "Ўзим ҳақимда", Experience: "Иш тажрибаси", Education: "Таълим", Skills: "Кўникмалар",
+				Languages: "Тиллар", Courses: "Сертификатлар ва курслар", Contacts: "Алоқа",
+				Phone: "Телефон", Email: "Email", City: "Манзил", Links: "Ҳаволалар", FileName: "Резюме",
+			},
+			Obj: ObjLabels{
+				Title: "МАЪЛУМОТНОМА", BirthDate: "Туғилган йили:", BirthPlace: "Туғилган жойи:",
+				Nationality: "Миллати:", Party: "Партиявийлиги:", Education: "Маълумоти:", Graduated: "Тамомлаган:",
+				Specialty: "Маълумоти бўйича мутахассислиги:", Degree: "Илмий даражаси:", AcademicTitle: "Илмий унвони:",
+				Languages: "Қайси чет тилларини билади:", Military: "Ҳарбий (махсус) унвони:",
+				Awards:         "Давлат мукофотлари билан тақдирланганми (қанақа):",
+				Deputy:         "Халқ депутатлари республика, вилоят, шаҳар ва туман Кенгаши депутатими ёки бошқа сайланадиган органларнинг аъзосими (тўлиқ кўрсатилиши лозим):",
+				Work:           "МЕҲНАТ ФАОЛИЯТИ",
+				RelativesTitle: "%sнинг яқин қариндошлари ҳақида", RelativesHeading: "МАЪЛУМОТ",
+				Relation: "Қариндошлиги", Name: "Фамилияси, исми ва отасининг исми", Birth: "Туғилган йили ва жойи",
+				Job: "Иш жойи ва лавозими", Address: "Турар жойи",
+				None: "йўқ", NoParty: "партиясиз", YearOne: "%s й.", YearRange: "%s-%s йй.", Present: "ҳ.в.",
+				Photo: "3×4 расм", FileName: "Объективка",
+			},
 		},
 	},
 	{
@@ -97,6 +194,25 @@ var all = []Info{
 			TitlePresentation: "ПРЕЗЕНТАЦИЯ", TitleIndependent: "САМОСТОЯТЕЛЬНАЯ РАБОТА", TitlePractical: "ПРАКТИЧЕСКОЕ ЗАДАНИЕ",
 			TitleReferat: "РЕФЕРАТ", FigureFormat: "Рис. %d.",
 			Ministry: "МИНИСТЕРСТВО ВЫСШЕГО ОБРАЗОВАНИЯ, НАУКИ И ИННОВАЦИЙ РЕСПУБЛИКИ УЗБЕКИСТАН",
+			CV: CVLabels{
+				Profile: "О себе", Experience: "Опыт работы", Education: "Образование", Skills: "Навыки",
+				Languages: "Языки", Courses: "Сертификаты и курсы", Contacts: "Контакты",
+				Phone: "Телефон", Email: "Email", City: "Город", Links: "Ссылки", FileName: "Резюме",
+			},
+			Obj: ObjLabels{
+				Title: "СПРАВКА", BirthDate: "Дата рождения:", BirthPlace: "Место рождения:",
+				Nationality: "Национальность:", Party: "Партийность:", Education: "Образование:", Graduated: "Окончил(а):",
+				Specialty: "Специальность по образованию:", Degree: "Учёная степень:", AcademicTitle: "Учёное звание:",
+				Languages: "Какими иностранными языками владеет:", Military: "Воинское (специальное) звание:",
+				Awards:         "Имеет ли государственные награды (какие):",
+				Deputy:         "Является ли народным депутатом, членом центральных, республиканских, областных, городских, районных и других выборных органов (указать полностью):",
+				Work:           "ТРУДОВАЯ ДЕЯТЕЛЬНОСТЬ",
+				RelativesTitle: "о близких родственниках %s", RelativesHeading: "СВЕДЕНИЯ", HeadingFirst: true,
+				Relation: "Степень родства", Name: "Фамилия, имя, отчество", Birth: "Год и место рождения",
+				Job: "Место работы и должность", Address: "Место жительства",
+				None: "нет", NoParty: "беспартийный(ая)", YearOne: "%s г.", YearRange: "%s-%s гг.", Present: "н.в.",
+				Photo: "фото 3×4", FileName: "Объективка",
+			},
 		},
 	},
 	{
@@ -110,6 +226,25 @@ var all = []Info{
 			TitlePresentation: "PRESENTATION", TitleIndependent: "INDEPENDENT STUDY", TitlePractical: "PRACTICAL ASSIGNMENT",
 			TitleReferat: "ESSAY", FigureFormat: "Figure %d.",
 			Ministry: "MINISTRY OF HIGHER EDUCATION, SCIENCE AND INNOVATIONS OF THE REPUBLIC OF UZBEKISTAN",
+			CV: CVLabels{
+				Profile: "Profile", Experience: "Work experience", Education: "Education", Skills: "Skills",
+				Languages: "Languages", Courses: "Certificates and courses", Contacts: "Contacts",
+				Phone: "Phone", Email: "Email", City: "Location", Links: "Links", FileName: "Resume",
+			},
+			Obj: ObjLabels{
+				Title: "PERSONAL DATA SHEET", BirthDate: "Date of birth:", BirthPlace: "Place of birth:",
+				Nationality: "Nationality:", Party: "Party membership:", Education: "Education:", Graduated: "Graduated from:",
+				Specialty: "Specialty:", Degree: "Academic degree:", AcademicTitle: "Academic title:",
+				Languages: "Foreign languages:", Military: "Military (special) rank:",
+				Awards:         "State awards (which):",
+				Deputy:         "Deputy of a council or member of other elected bodies (specify in full):",
+				Work:           "EMPLOYMENT HISTORY",
+				RelativesTitle: "on close relatives of %s", RelativesHeading: "INFORMATION", HeadingFirst: true,
+				Relation: "Relation", Name: "Full name", Birth: "Year and place of birth",
+				Job: "Place of work and position", Address: "Place of residence",
+				None: "none", NoParty: "non-partisan", YearOne: "%s", YearRange: "%s–%s", Present: "present",
+				Photo: "3×4 photo", FileName: "Personal_data_sheet",
+			},
 		},
 	},
 }

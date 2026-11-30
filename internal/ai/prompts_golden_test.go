@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"telegram-presentation-bot/internal/cv"
 )
 
 var update = flag.Bool("update", false, "docs/prompts/*.txt fayllarini koddagi promptlar bilan qayta yozish")
@@ -105,6 +107,22 @@ func goldenPracticalPlan() *outline {
 	}}
 }
 
+// goldenResume — rezyume so'rovi (foydalanuvchi bot orqali kiritgan kabi).
+func goldenResume() ResumeRequest {
+	return ResumeRequest{Language: goldenLanguage, Resume: cv.Resume{
+		Name: "Aliyev Vali", Position: "Frontend dasturchi", Phone: "+998 90 123 45 67", City: "Toshkent",
+		Jobs: []cv.Job{
+			{Position: "Frontend dasturchi", Company: "«Uzum Market» MChJ", Period: "2022 – hozir",
+				Details: []string{"to'lov sahifasini qayta qildim, konversiya 15% oshdi", "yosh dasturchilarga ustozlik"}},
+			{Position: "Kichik veb-dasturchi", Company: "«Najot Ta'lim»", Period: "2020 – 2022"},
+		},
+		Education: []cv.Study{{Institution: "TATU", Degree: "Dasturiy injiniring, bakalavr", Period: "2016 – 2020"}},
+		Skills:    []string{"javascript", "React", "TypeScript", "git"},
+		Languages: []string{"Rus tili — C1", "Ingliz — B2"},
+		Courses:   []string{"Meta Front-End Developer, Coursera, 2023"},
+	}}
+}
+
 // goldenPrompts — fayl nomi (kengaytmasiz) → prompt matni.
 func goldenPrompts() map[string]string {
 	themeDeck := PresentationRequest{
@@ -150,6 +168,13 @@ func goldenPrompts() map[string]string {
 		"design_user":       buildDesignPrompt(design),
 		"doc_design_system": docDesignSystemPrompt,
 		"doc_design_user":   buildDocDesignPrompt(docDesign),
+
+		// Rezyume.
+		"resume_system":        resumeSystemPrompt,
+		"resume_user":          buildResumePrompt(goldenResume()),
+		"resume_design_system": resumeDesignSystemPrompt,
+		"resume_design_user": buildResumeDesignPrompt(ResumeDesignRequest{Position: goldenResume().Resume.Position,
+			Language: goldenLanguage, Wishes: "Ko'k va oq ranglarda, minimalist", Photo: true}),
 
 		// Mustaqil ish, referat, amaliy topshiriq.
 		"document_system":            documentSystemPrompt,

@@ -97,7 +97,7 @@ func (h *Handler) bonusCover(kind string, total int) int {
 
 // bonusTerms bonus nimani qoplashi haqida qisqa matn (HTML).
 func (h *Handler) bonusTerms() string {
-	s := "✅ Tayyor dizayndagi istalgan ish (taqdimot, mustaqil ish, referat, amaliy topshiriq) — <b>to'liq bepul</b>"
+	s := "✅ Tayyor dizayndagi istalgan ish (taqdimot, mustaqil ish, referat, amaliy topshiriq), rezyume va obyektivka — <b>to'liq bepul</b>"
 	if h.customOn() {
 		if m := h.opts.Referral.CustomMax; m > 0 {
 			s += fmt.Sprintf("\n✨ Maxsus dizaynda — <b>%s gacha</b> bepul (qolganini to'laysiz)", formatSum(m))

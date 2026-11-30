@@ -5,7 +5,8 @@ const (
 	msgWelcome = "👋 Assalomu alaykum, <b>%s</b>!\n\n" +
 		"Men siz uchun tez va sifatli tayyorlab beraman:\n" +
 		"📊 <b>taqdimot</b> — PowerPoint (.pptx): tayyor dizaynlarda yoki mavzungizga mos ✨ maxsus dizaynda\n" +
-		"📚 <b>mustaqil ish</b>, 📝 <b>referat</b> va 🛠 <b>amaliy topshiriq</b> — Word (.docx), chiroyli dizaynlarda\n\n" +
+		"📚 <b>mustaqil ish</b>, 📝 <b>referat</b> va 🛠 <b>amaliy topshiriq</b> — Word (.docx), chiroyli dizaynlarda\n" +
+		"📄 <b>rezyume (CV)</b> — 8 ta tayyor dizayn yoki ✨ maxsus dizayn, 🗂 <b>obyektivka</b> — rasmiy shaklda\n\n" +
 		"Bir nechta savolga javob bering — qolganini o'zim qilaman ✨"
 	msgChooseWorkType = "📌 <b>Ish turini tanlang:</b>"
 	msgPressButton    = "👇 Iltimos, quyidagi tugmalardan birini tanlang."
@@ -22,12 +23,18 @@ const (
 	msgQueued         = "🕒 Hozir so'rovlar ko'p — siz navbatdasiz. Ishingiz tez orada boshlanadi."
 	msgGeneratingDeck = "⏳ <b>Tayyorlanmoqda...</b> Odatda 1–2 daqiqa vaqt oladi."
 	msgGeneratingDoc  = "⏳ <b>Tayyorlanmoqda...</b> Hujjat bo'limma-bo'lim yoziladi, odatda 2–5 daqiqa vaqt oladi."
+	msgGeneratingForm = "⏳ <b>Tayyorlanmoqda...</b> Odatda 1 daqiqadan kam vaqt oladi."
 	msgDone           = "✅ <b>Tayyor!</b> Omad tilayman 🎓\n\nYana ish kerak bo'lsa — /start"
 	msgJobCancelled   = "⏹ Generatsiya bekor qilindi. Yangi ish uchun /start bosing."
 	msgInterrupted    = "⚠️ Bot qayta ishga tushirildi va ishingiz yakunlanmay qoldi.\n" +
 		"Ma'lumotlaringiz saqlangan — «Qayta urinish» tugmasini bosing."
 	msgDesignHint = "👇 Iltimos, quyidagi tugmalardan biri bilan dizaynni tanlang."
 	msgChooseLang = "🌐 <b>Ish qaysi tilda yozilsin?</b>\n\n<i>Matn, titul varaq va sarlavhalar shu tilda bo'ladi.</i>"
+
+	msgChooseLangResume = "🌐 <b>Rezyume qaysi tilda bo'lsin?</b>\n\n" +
+		"<i>Ma'lumotlarni o'zbekcha yozsangiz ham bo'ladi — ular tanlangan tilga o'giriladi va tahrirlanadi.</i>"
+	msgChooseLangObjective = "🌐 <b>Obyektivka qaysi tilda bo'lsin?</b>\n\n" +
+		"<i>Maydon nomlari shu tilda yoziladi; ma'lumotlarni ham shu tilda kiriting.</i>"
 )
 
 // To'lovga oid xabarlar.
