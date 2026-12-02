@@ -586,8 +586,13 @@ func TestBroadcastTexts(t *testing.T) {
 		t.Errorf("to'xtatilgan e'lon hisoboti: %s", got)
 	}
 	last := &storage.Broadcast{Sent: 1200, Status: storage.BroadcastDone, CreatedAt: time.Date(2026, 11, 12, 9, 30, 0, 0, time.UTC)}
-	if got := broadcastConfirmText(1234, last); !strings.Contains(got, "1 234") || !strings.Contains(got, "1 200 ta yetkazilgan") {
+	if got := broadcastConfirmText(storage.BroadcastReferral, 1234, last); !strings.Contains(got, "1 234") ||
+		!strings.Contains(got, "1 200 ta yetkazilgan") || !strings.Contains(got, "shaxsiy havolasi") {
 		t.Errorf("tasdiqlash matni: %s", got)
+	}
+	if got := broadcastConfirmText(storage.BroadcastMessage, 5, nil); !strings.Contains(got, "aynan shu ko'rinishda") ||
+		!strings.Contains(got, "o'chirmang") || strings.Contains(got, "Oxirgi e'lon") {
+		t.Errorf("/elon tasdiqlash matni: %s", got)
 	}
 }
 

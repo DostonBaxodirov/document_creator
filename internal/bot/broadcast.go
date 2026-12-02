@@ -1,7 +1,14 @@
 package bot
 
-// Admin e'loni: /taklif_elon — barcha foydalanuvchilarga do'stlarni taklif
-// qilish e'loni, har biriga o'zining shaxsiy havolasi bilan.
+// Admin e'lonlari — barcha foydalanuvchilarga xabar yuborish:
+//   - /elon — admin yozgan istalgan xabar (matn, rasm, video, fayl, ovozli
+//     xabar, GIF, stiker). Bot so'rovni ForceReply bilan yuboradi, admin
+//     e'lonni unga reply qilib yozadi (broadcastDraft). Bu holatsiz: adminning
+//     o'z buyurtma jarayoni buzilmaydi va bot qayta ishga tushsa ham so'rov
+//     ishlayveradi. Oluvchilarga xabarning nusxasi (copyMessage) boradi —
+//     formatlash va media saqlanadi, "Forwarded from" yozuvi bo'lmaydi;
+//   - /taklif_elon — do'stlarni taklif qilish e'loni, har biriga o'zining
+//     shaxsiy havolasi bilan.
 //
 // Admin avval xabarning aynan ko'rinishini va oluvchilar sonini ko'radi, so'ng
 // bitta tugma bilan yuborishni boshlaydi. Yuborish alohida goroutine'da
@@ -10,8 +17,10 @@ package bot
 //   - botni bloklagan yoki akkaunti o'chirilgan foydalanuvchilar alohida sanaladi;
 //   - jarayon (hisoblagichlar va kursor) bazada saqlanadi: bot qayta ishga
 //     tushsa (deploy, crash), e'lon to'xtagan joyidan davom etadi;
-//   - bir vaqtda faqat bitta e'lon yuboriladi (bazadagi qisman unique indeks);
-//   - admin «⏹ To'xtatish» tugmasi bilan to'xtatishi mumkin.
+//   - turidan qat'i nazar bir vaqtda faqat bitta e'lon yuboriladi (bazadagi
+//     qisman unique indeks) — ikkitasi birga Telegram cheklovidan oshadi;
+//   - admin «⏹ To'xtatish» tugmasi bilan to'xtatishi mumkin; /elon xabari
+//     admin chatidan o'chirilsa, yuborish o'zi to'xtaydi.
 
 import (
 	"context"
@@ -42,11 +51,25 @@ const (
 	broadcastDBRetry    = 10 * time.Second // oluvchilarni o'qib bo'lmaganda kutish
 )
 
+// broadcastPromptMark — /elon so'rovining boshi: admin shu yozuvli bot
+// xabariga reply qilib yozgan xabar e'lon qoralamasi hisoblanadi. Botning
+// boshqa xabarlari bunday boshlanmasligi kerak.
+const broadcastPromptMark = "📣 Yangi e'lon"
+
 // E'lon xabarlari.
 const (
-	msgBroadcastOff     = "📣 E'lon yuborish hozircha mavjud emas (to'lov yoki taklif tizimi o'chirilgan)."
-	msgBroadcastRunning = "E'lon allaqachon yuborilmoqda."
-	msgBroadcastResumed = "♻️ Bot qayta ishga tushdi — taklif e'lonini yuborish to'xtagan joyidan davom ettirilmoqda (%d / %d)."
+	msgBroadcastOff         = "📣 E'lon yuborish hozircha mavjud emas."
+	msgReferralBroadcastOff = "📣 Taklif e'lonini yuborib bo'lmaydi: to'lov yoki taklif tizimi o'chirilgan."
+	msgBroadcastRunning     = "Boshqa e'lon yuborilmoqda — u tugagach yoki to'xtatilgach qayta urinib ko'ring."
+	msgBroadcastResumed     = "♻️ Bot qayta ishga tushdi — e'lonni yuborish to'xtagan joyidan davom ettirilmoqda (%d / %d)."
+	msgBroadcastPrompt      = "<b>" + broadcastPromptMark + "</b>\n\n" +
+		"Barcha foydalanuvchilarga yuboriladigan xabarni <b>shu xabarga javob (reply)</b> qilib yuboring: " +
+		"matn, rasm, video, fayl, ovozli xabar yoki GIF — istalgan bitta xabar. " +
+		"Formatlash (qalin, kursiv, havolalar) saqlanadi.\n\n" +
+		"<i>Hozircha hech kimga hech narsa yuborilmaydi: avval xabar qanday ko'rinishini ko'rsataman.</i>"
+	msgBroadcastAlbum = "⚠️ Albomni (bir nechta rasm yoki video) e'lon qilib bo'lmaydi. " +
+		"Bitta xabar yuboring — masalan, bitta rasm va unga izoh. /elon"
+	msgBroadcastCopyFailed = "⚠️ Bu xabarni e'lon qilib bo'lmadi. Matn, rasm, video yoki fayl yuboring. /elon"
 )
 
 // broadcastRun — yuborilayotgan e'lon (to'xtatish uchun).
@@ -59,60 +82,152 @@ type broadcastRun struct {
 type sendResult int
 
 const (
-	sendOK        sendResult = iota // yetkazildi
-	sendBlocked                     // botni bloklagan, akkaunt o'chirilgan yoki chat topilmadi
-	sendFailed                      // boshqa xato
-	sendRetry                       // 429: kutib, qayta yuborish kerak
-	sendCancelled                   // e'lon to'xtatildi — oluvchi hisobga olinmaydi
+	sendOK         sendResult = iota // yetkazildi
+	sendBlocked                      // botni bloklagan, akkaunt o'chirilgan yoki chat topilmadi
+	sendFailed                       // boshqa xato
+	sendRetry                        // 429: kutib, qayta yuborish kerak
+	sendCancelled                    // e'lon to'xtatildi — oluvchi hisobga olinmaydi
+	sendSourceGone                   // /elon xabari admin chatidan o'chirilgan — yuborish to'xtatiladi
 )
 
-// broadcastOn e'lon yuborish mumkinligini bildiradi.
-func (h *Handler) broadcastOn() bool { return h.bcast != nil && h.referralOn() }
+// broadcastOn e'lon yuborish mumkinligini bildiradi (admin tekshiruvi uchun billing ham kerak).
+func (h *Handler) broadcastOn() bool { return h.bcast != nil && h.billing != nil }
 
-// onBroadcast /taklif_elon — e'lonning ko'rinishi va tasdiqlash tugmasi
-// (e'lon yuborilayotgan bo'lsa — uning jarayoni va to'xtatish tugmasi).
-func (h *Handler) onBroadcast(c tele.Context) error {
+// broadcastKindOn berilgan turdagi e'lonni yuborish mumkinligini bildiradi:
+// taklif e'loni uchun taklif tizimi yoqilgan va bot nomi ma'lum bo'lishi kerak.
+func (h *Handler) broadcastKindOn(kind string) bool {
+	switch kind {
+	case storage.BroadcastMessage:
+		return h.broadcastOn()
+	case storage.BroadcastReferral:
+		return h.broadcastOn() && h.referralOn() && h.botUsername() != ""
+	}
+	return false
+}
+
+// ---------------------------------------------------------------------------
+// Buyruqlar va tugmalar
+// ---------------------------------------------------------------------------
+
+// onBroadcastMessage /elon — e'lon xabarini so'raydi (yuborilayotgan e'lon
+// bo'lsa — uning jarayoni va to'xtatish tugmasi).
+func (h *Handler) onBroadcastMessage(c tele.Context) error {
 	if ok, err := h.requireAdmin(c); !ok {
 		return err
 	}
-	link := h.referralLink(c.Sender().ID)
-	if !h.broadcastOn() || link == "" {
+	if !h.broadcastKindOn(storage.BroadcastMessage) {
 		return c.Send(msgBroadcastOff)
 	}
-	ctx, cancel := requestContext()
-	defer cancel()
-
-	running, err := h.bcast.Running(ctx)
-	if err != nil {
+	if shown, err := h.showRunningBroadcast(c); shown || err != nil {
 		return err
 	}
-	for i := range running {
-		if b := &running[i]; b.Kind == storage.BroadcastReferral {
-			return c.Send(broadcastProgressText(b), broadcastStopKeyboard(b.ID))
+	return c.Send(msgBroadcastPrompt, &tele.ReplyMarkup{ForceReply: true, Placeholder: "E'lon matni"})
+}
+
+// broadcastDraft — matn va media marshrutlari middleware'i: admin /elon
+// so'roviga reply qilib yozgan xabar (istalgan turdagi) e'lon qoralamasi
+// sifatida qabul qilinadi. Qolgan xabarlar odatdagi handlerga o'tadi.
+func (h *Handler) broadcastDraft(next tele.HandlerFunc) tele.HandlerFunc {
+	return func(c tele.Context) error {
+		if !h.broadcastKindOn(storage.BroadcastMessage) || !isBroadcastPromptReply(c.Message(), h.bot.Me) {
+			return next(c)
 		}
+		ctx, cancel := requestContext()
+		admin, err := h.billing.IsAdmin(ctx, c.Sender().ID)
+		cancel()
+		if err != nil {
+			return err
+		}
+		if !admin { // adminlikdan chiqarilgan — oddiy xabar sifatida
+			return next(c)
+		}
+		return h.previewBroadcast(c)
 	}
+}
+
+// isBroadcastPromptReply xabar botning /elon so'roviga reply ekanini bildiradi.
+func isBroadcastPromptReply(m *tele.Message, me *tele.User) bool {
+	if m == nil || m.ReplyTo == nil || me == nil {
+		return false
+	}
+	rt := m.ReplyTo
+	return rt.Sender != nil && rt.Sender.ID == me.ID && strings.HasPrefix(rt.Text, broadcastPromptMark)
+}
+
+// previewBroadcast admin xabarining nusxasini (oluvchilar aynan shuni
+// ko'radi) qaytaradi va yuborishni tasdiqlash tugmalarini ko'rsatadi.
+func (h *Handler) previewBroadcast(c tele.Context) error {
+	m := c.Message()
+	if m.AlbumID != "" {
+		return c.Send(msgBroadcastAlbum)
+	}
+	if _, err := h.bot.Copy(c.Chat(), m); err != nil {
+		h.log.Warn("failed to preview broadcast", append(userFields(c), zap.Error(err))...)
+		return c.Send(msgBroadcastCopyFailed)
+	}
+	return h.sendBroadcastConfirm(c, storage.BroadcastMessage, m.ID)
+}
+
+// onReferralBroadcast /taklif_elon — taklif e'lonining ko'rinishi (adminning
+// o'z havolasi bilan) va tasdiqlash tugmasi.
+func (h *Handler) onReferralBroadcast(c tele.Context) error {
+	if ok, err := h.requireAdmin(c); !ok {
+		return err
+	}
+	if !h.broadcastKindOn(storage.BroadcastReferral) {
+		return c.Send(msgReferralBroadcastOff)
+	}
+	if shown, err := h.showRunningBroadcast(c); shown || err != nil {
+		return err
+	}
+	// Xabar foydalanuvchilarga qanday borsa, adminga ham aynan shunday ko'rsatiladi.
+	link := h.referralLink(c.Sender().ID)
+	if err := c.Send(h.announcementText(link), announcementKeyboard(link), tele.NoPreview); err != nil {
+		return err
+	}
+	return h.sendBroadcastConfirm(c, storage.BroadcastReferral, 0)
+}
+
+// showRunningBroadcast yuborilayotgan e'lon bo'lsa, uning jarayonini
+// to'xtatish tugmasi bilan ko'rsatadi va true qaytaradi.
+func (h *Handler) showRunningBroadcast(c tele.Context) (bool, error) {
+	ctx, cancel := requestContext()
+	defer cancel()
+	running, err := h.bcast.Running(ctx)
+	if err != nil || len(running) == 0 {
+		return false, err
+	}
+	b := &running[0]
+	return true, c.Send(broadcastProgressText(b), broadcastStopKeyboard(b.ID))
+}
+
+// sendBroadcastConfirm oluvchilar soni va «✅ Hammaga yuborish» tugmasi
+// (sourceID — /elon xabari, taklif e'lonida 0).
+func (h *Handler) sendBroadcastConfirm(c tele.Context, kind string, sourceID int) error {
+	ctx, cancel := requestContext()
+	defer cancel()
 	total, err := h.bcast.CountRecipients(ctx)
 	if err != nil {
 		return err
 	}
-	last, err := h.bcast.Last(ctx, storage.BroadcastReferral)
+	last, err := h.bcast.Last(ctx, kind)
 	if err != nil {
 		return err
 	}
-	// Xabar foydalanuvchilarga qanday borsa, adminga ham aynan shunday (uning
-	// o'z havolasi bilan) ko'rsatiladi.
-	if err := c.Send(h.announcementText(link), announcementKeyboard(link), tele.NoPreview); err != nil {
-		return err
-	}
-	return c.Send(broadcastConfirmText(total, last), broadcastConfirmKeyboard(total))
+	return c.Send(broadcastConfirmText(kind, total, last), broadcastConfirmKeyboard(kind, sourceID, total))
 }
 
-// onBroadcastStart «✅ Hammaga yuborish» — e'lonni yuborishni boshlaydi.
+// onBroadcastStart «✅ Hammaga yuborish» — e'lonni yuborishni boshlaydi
+// (data — e'lon turi va /elon xabarining ID si).
 func (h *Handler) onBroadcastStart(c tele.Context) error {
 	if ok, err := h.requireAdmin(c); !ok {
 		return err
 	}
-	if !h.broadcastOn() || h.referralLink(c.Sender().ID) == "" {
+	kind, sourceID, ok := parseBroadcastData(c.Data())
+	if !ok {
+		return c.Respond(&tele.CallbackResponse{Text: msgStaleButton})
+	}
+	if !h.broadcastKindOn(kind) {
 		return c.Respond(&tele.CallbackResponse{Text: msgBroadcastOff, ShowAlert: true})
 	}
 	ctx, cancel := requestContext()
@@ -122,7 +237,8 @@ func (h *Handler) onBroadcastStart(c tele.Context) error {
 	if err != nil {
 		return err
 	}
-	b, err := h.bcast.Start(ctx, storage.BroadcastReferral, c.Sender().ID, total)
+	b := &storage.Broadcast{Kind: kind, StartedBy: c.Sender().ID, Total: total, SourceMessageID: sourceID}
+	err = h.bcast.Start(ctx, b)
 	if errors.Is(err, storage.ErrConflict) {
 		return c.Respond(&tele.CallbackResponse{Text: msgBroadcastRunning, ShowAlert: true})
 	}
@@ -139,9 +255,24 @@ func (h *Handler) onBroadcastStart(c tele.Context) error {
 		}
 	}
 	h.editBroadcast(b, broadcastProgressText(b), broadcastStopKeyboard(b.ID))
-	h.log.Info("broadcast started", zap.Uint("broadcast_id", b.ID), zap.Int64("admin_id", b.StartedBy), zap.Int("total", total))
+	h.log.Info("broadcast started", zap.Uint("broadcast_id", b.ID), zap.String("kind", kind),
+		zap.Int64("admin_id", b.StartedBy), zap.Int("total", total))
 	h.startBroadcast(b)
 	return nil
+}
+
+// parseBroadcastData «✅ Hammaga yuborish» tugmasi ma'lumoti: "referral" yoki
+// "message|<xabar ID>".
+func parseBroadcastData(data string) (kind string, sourceID int, ok bool) {
+	kind, ref, _ := strings.Cut(data, "|")
+	switch kind {
+	case storage.BroadcastReferral:
+		return kind, 0, ref == ""
+	case storage.BroadcastMessage:
+		id, err := strconv.Atoi(ref)
+		return kind, id, err == nil && id > 0
+	}
+	return "", 0, false
 }
 
 // onBroadcastCancel «❌ Bekor qilish» — e'lon yuborilmaydi.
@@ -214,6 +345,7 @@ func (h *Handler) runBroadcast(ctx context.Context, run *broadcastRun, b *storag
 	limiter := time.NewTicker(time.Second / broadcastRate)
 	defer limiter.Stop()
 	lastEdit, unsaved := time.Now(), 0
+	sourceGone := false
 
 loop:
 	for {
@@ -239,8 +371,11 @@ loop:
 				break loop
 			case <-limiter.C:
 			}
-			switch h.deliverAnnouncement(ctx, rcp) {
+			switch h.deliver(ctx, b, rcp) {
 			case sendCancelled:
+				break loop
+			case sendSourceGone:
+				sourceGone = true
 				break loop
 			case sendOK:
 				b.Sent++
@@ -270,7 +405,7 @@ loop:
 		return
 	}
 	status := storage.BroadcastDone
-	if stopped {
+	if stopped || sourceGone {
 		status = storage.BroadcastCancelled
 	}
 	dbCtx, cancel := requestContext()
@@ -280,9 +415,13 @@ loop:
 	}
 	took := time.Since(started)
 	log.Info("broadcast finished", zap.String("status", status), zap.Int("sent", b.Sent),
-		zap.Int("blocked", b.Blocked), zap.Int("failed", b.Failed), zap.Duration("took", took))
+		zap.Int("blocked", b.Blocked), zap.Int("failed", b.Failed), zap.Bool("source_gone", sourceGone),
+		zap.Duration("took", took))
 
 	text := broadcastResultText(b, took)
+	if sourceGone {
+		text += "\n\n⚠️ E'lon xabari chatdan o'chirilgani uchun yuborish to'xtatildi."
+	}
 	h.editBroadcast(b, text)
 	// Yangi xabar ham yuboriladi — admin bildirishnoma oladi.
 	h.notifyUser(b.StartedBy, text)
@@ -305,14 +444,12 @@ func (h *Handler) saveBroadcast(b *storage.Broadcast, log *zap.Logger) {
 	}
 }
 
-// deliverAnnouncement bitta oluvchiga uning shaxsiy havolasi bilan e'lon
-// yuboradi; 429 da Telegram aytgan vaqt kutiladi va qayta urinadi.
-func (h *Handler) deliverAnnouncement(ctx context.Context, rcp storage.Recipient) sendResult {
-	link := h.referralLink(rcp.UserID)
-	text, markup := h.announcementText(link), announcementKeyboard(link)
-	chat := &tele.Chat{ID: rcp.ChatID}
+// deliver bitta oluvchiga e'lonni yuboradi; 429 da Telegram aytgan vaqt
+// kutiladi va qayta urinadi.
+func (h *Handler) deliver(ctx context.Context, b *storage.Broadcast, rcp storage.Recipient) sendResult {
+	send := h.broadcastSender(b, rcp)
 	for attempt := 1; ; attempt++ {
-		_, err := h.bot.Send(chat, text, markup, tele.NoPreview)
+		err := send()
 		res, wait := classifySendErr(err)
 		if res != sendRetry {
 			if res == sendFailed {
@@ -328,6 +465,25 @@ func (h *Handler) deliverAnnouncement(ctx context.Context, rcp storage.Recipient
 			return sendCancelled
 		case <-time.After(wait):
 		}
+	}
+}
+
+// broadcastSender oluvchiga e'lonni yuboradigan funksiya: /elon da — admin
+// xabarining nusxasi, taklif e'lonida — oluvchining shaxsiy havolasi bilan matn.
+func (h *Handler) broadcastSender(b *storage.Broadcast, rcp storage.Recipient) func() error {
+	chat := &tele.Chat{ID: rcp.ChatID}
+	if b.Kind == storage.BroadcastReferral {
+		link := h.referralLink(rcp.UserID)
+		text, markup := h.announcementText(link), announcementKeyboard(link)
+		return func() error {
+			_, err := h.bot.Send(chat, text, markup, tele.NoPreview)
+			return err
+		}
+	}
+	src := &tele.StoredMessage{ChatID: b.StartedBy, MessageID: strconv.Itoa(b.SourceMessageID)}
+	return func() error {
+		_, err := h.bot.Copy(chat, src)
+		return err
 	}
 }
 
@@ -350,9 +506,13 @@ func classifySendErr(err error) (sendResult, time.Duration) {
 			return sendBlocked, 0
 		}
 	}
-	// telebot ro'yxatida yo'q 403 javoblari oddiy xato matni bilan qaytadi.
-	if strings.Contains(err.Error(), "Forbidden") {
+	// telebot ro'yxatida yo'q javoblar oddiy xato matni bilan qaytadi.
+	msg := err.Error()
+	if strings.Contains(msg, "Forbidden") { // 403
 		return sendBlocked, 0
+	}
+	if strings.Contains(msg, "message to copy not found") {
+		return sendSourceGone, 0
 	}
 	return sendFailed, 0
 }
@@ -368,12 +528,23 @@ func (h *Handler) editBroadcast(b *storage.Broadcast, text string, opts ...any) 
 	}
 }
 
+// broadcastTitle e'lon turining nomi (sarlavhalar uchun).
+func broadcastTitle(kind string) string {
+	if kind == storage.BroadcastReferral {
+		return "Taklif e'loni"
+	}
+	return "E'lon"
+}
+
 // broadcastConfirmText yuborishdan oldingi tasdiqlash matni.
-func broadcastConfirmText(total int, last *storage.Broadcast) string {
+func broadcastConfirmText(kind string, total int, last *storage.Broadcast) string {
 	var b strings.Builder
-	b.WriteString("📣 <b>Taklif e'loni</b>\n\n")
-	fmt.Fprintf(&b, "Yuqoridagi xabar barcha <b>%s</b> ta foydalanuvchiga yuboriladi — har biriga o'zining shaxsiy havolasi bilan.\n",
-		formatCount(int64(total)))
+	fmt.Fprintf(&b, "📣 <b>%s</b>\n\n", broadcastTitle(kind))
+	how := "aynan shu ko'rinishda"
+	if kind == storage.BroadcastReferral {
+		how = "har biriga o'zining shaxsiy havolasi bilan"
+	}
+	fmt.Fprintf(&b, "Yuqoridagi xabar barcha <b>%s</b> ta foydalanuvchiga yuboriladi — %s.\n", formatCount(int64(total)), how)
 	fmt.Fprintf(&b, "⏱ Taxminiy vaqt: %s.\n", broadcastETA(total))
 	if last != nil {
 		state := "yakunlangan"
@@ -382,6 +553,10 @@ func broadcastConfirmText(total int, last *storage.Broadcast) string {
 		}
 		fmt.Fprintf(&b, "🕒 Oxirgi e'lon: %s — %s ta yetkazilgan (%s).\n",
 			last.CreatedAt.In(tz.Tashkent).Format(dateTimeLayout), formatCount(int64(last.Sent)), state)
+	}
+	if kind == storage.BroadcastMessage {
+		// Har bir oluvchiga asl xabarning o'sha paytdagi nusxasi boradi.
+		b.WriteString("\n⚠️ Yuborish tugaguncha asl xabaringizni o'chirmang va tahrirlamang.\n")
 	}
 	b.WriteString("\nYuborilsinmi?")
 	return b.String()
@@ -396,10 +571,16 @@ func broadcastETA(total int) string {
 	return fmt.Sprintf("~%d daqiqa", (secs+59)/60)
 }
 
-func broadcastConfirmKeyboard(total int) *tele.ReplyMarkup {
+// broadcastConfirmKeyboard «✅ Hammaga yuborish» va «❌ Bekor qilish»
+// tugmalari (parseBroadcastData bilan o'qiladi).
+func broadcastConfirmKeyboard(kind string, sourceID, total int) *tele.ReplyMarkup {
 	m := &tele.ReplyMarkup{}
+	data := []string{kind}
+	if sourceID > 0 {
+		data = append(data, strconv.Itoa(sourceID))
+	}
 	m.Inline(
-		m.Row(m.Data(fmt.Sprintf("✅ Hammaga yuborish (%s)", formatCount(int64(total))), cbBcStart)),
+		m.Row(m.Data(fmt.Sprintf("✅ Hammaga yuborish (%s)", formatCount(int64(total))), cbBcStart, data...)),
 		m.Row(m.Data("❌ Bekor qilish", cbBcCancel)),
 	)
 	return m
@@ -413,15 +594,15 @@ func broadcastStopKeyboard(id uint) *tele.ReplyMarkup {
 
 // broadcastProgressText yuborish jarayoni.
 func broadcastProgressText(b *storage.Broadcast) string {
-	return "📣 <b>Taklif e'loni yuborilmoqda…</b>\n\n" + broadcastCounters(b) +
+	return "📣 <b>" + broadcastTitle(b.Kind) + " yuborilmoqda…</b>\n\n" + broadcastCounters(b) +
 		"\n\n<i>Bot qayta ishga tushsa ham, e'lon to'xtagan joyidan davom etadi.</i>"
 }
 
 // broadcastResultText yakuniy hisobot.
 func broadcastResultText(b *storage.Broadcast, took time.Duration) string {
-	title := "✅ <b>Taklif e'loni yuborildi</b>"
+	title := "✅ <b>" + broadcastTitle(b.Kind) + " yuborildi</b>"
 	if b.Status == storage.BroadcastCancelled {
-		title = "⏹ <b>Taklif e'loni to'xtatildi</b>"
+		title = "⏹ <b>" + broadcastTitle(b.Kind) + " to'xtatildi</b>"
 	}
 	return title + "\n\n" + broadcastCounters(b) + "\n⏱ Vaqt: " + formatDuration(took)
 }
@@ -451,6 +632,15 @@ func (h *Handler) resumeBroadcasts(ctx context.Context) {
 	}
 	for i := range list {
 		b := list[i]
+		if !h.broadcastKindOn(b.Kind) {
+			// Masalan, taklif tizimi o'chirilgan: e'lon yakunlanadi — aks holda
+			// u "running" bo'lib qolib, yangi e'lonlarni to'sib turadi.
+			if err := h.bcast.Finish(ctx, &b, storage.BroadcastCancelled); err != nil {
+				h.log.Error("failed to cancel unavailable broadcast", zap.Uint("broadcast_id", b.ID), zap.Error(err))
+			}
+			h.log.Warn("broadcast cancelled: kind unavailable", zap.Uint("broadcast_id", b.ID), zap.String("kind", b.Kind))
+			continue
+		}
 		h.log.Info("resuming broadcast", zap.Uint("broadcast_id", b.ID), zap.Int("processed", b.Processed()), zap.Int("total", b.Total))
 		h.notifyUser(b.StartedBy, fmt.Sprintf(msgBroadcastResumed, b.Processed(), max(b.Total, b.Processed())))
 		h.startBroadcast(&b)

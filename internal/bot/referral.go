@@ -57,10 +57,19 @@ func (h *Handler) referralOn() bool {
 // referralLink foydalanuvchining shaxsiy taklif havolasi. Bot nomi hali
 // ma'lum bo'lmasa (bot ulanmagan) — bo'sh satr.
 func (h *Handler) referralLink(telegramID int64) string {
-	if h.bot == nil || h.bot.Me == nil || h.bot.Me.Username == "" {
+	name := h.botUsername()
+	if name == "" {
 		return ""
 	}
-	return referralLinkFor(h.bot.Me.Username, telegramID)
+	return referralLinkFor(name, telegramID)
+}
+
+// botUsername botning Telegram nomi (bot ulanmagan bo'lsa — bo'sh satr).
+func (h *Handler) botUsername() string {
+	if h.bot == nil || h.bot.Me == nil {
+		return ""
+	}
+	return h.bot.Me.Username
 }
 
 func referralLinkFor(botUsername string, telegramID int64) string {

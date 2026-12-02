@@ -62,7 +62,8 @@ type Options struct {
 	Payment config.PaymentConfig
 	// Referral — do'stlarni taklif qilish tizimi (faqat to'lov yoqilgan bo'lsa ishlaydi).
 	Referral config.ReferralConfig
-	// Broadcasts — admin e'lonlari ombori (ixtiyoriy). nil bo'lsa, /taklif_elon ishlamaydi.
+	// Broadcasts — admin e'lonlari ombori (ixtiyoriy). nil bo'lsa, /elon va
+	// /taklif_elon ishlamaydi.
 	Broadcasts BroadcastStore
 	// Feedback — fikr-mulohaza va murojaatlar ombori (ixtiyoriy; Billing ham
 	// kerak). nil bo'lsa, tayyor fayl ostida fikr va murojaat tugmalari yo'q.
@@ -182,12 +183,15 @@ func (h *Handler) Register(b *tele.Bot) {
 	b.Handle("/foydalanuvchilar", h.onUsers)
 	b.Handle("/backup", h.onBackup)
 	b.Handle("/taklif", h.onReferral)
-	b.Handle("/taklif_elon", h.onBroadcast)
-	b.Handle(tele.OnText, h.onText)
-	b.Handle(tele.OnPhoto, h.onPhoto)       // to'lov cheki
-	b.Handle(tele.OnDocument, h.onDocument) // fayl ko'rinishidagi chek
-	b.Handle(tele.OnContact, h.onContact)   // rezyume: telefon raqami kontakt bilan
-	b.Handle(tele.OnMedia, h.onMedia)
+	b.Handle("/elon", h.onBroadcastMessage)
+	b.Handle("/taklif_elon", h.onReferralBroadcast)
+	// broadcastDraft: admin /elon so'roviga reply qilib yozgan xabar (istalgan
+	// turdagi) — e'lon qoralamasi; qolgan xabarlar odatdagi handlerga o'tadi.
+	b.Handle(tele.OnText, h.onText, h.broadcastDraft)
+	b.Handle(tele.OnPhoto, h.onPhoto, h.broadcastDraft)       // to'lov cheki
+	b.Handle(tele.OnDocument, h.onDocument, h.broadcastDraft) // fayl ko'rinishidagi chek
+	b.Handle(tele.OnContact, h.onContact)                     // rezyume: telefon raqami kontakt bilan
+	b.Handle(tele.OnMedia, h.onMedia, h.broadcastDraft)       // video, ovozli xabar, GIF, stiker va h.k.
 
 	b.Handle(&tele.Btn{Unique: cbWorkType}, h.onWorkType)
 	b.Handle(&tele.Btn{Unique: cbLanguage}, h.onLanguage)
