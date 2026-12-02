@@ -14,13 +14,15 @@ func TestBroadcastLifecycle(t *testing.T) {
 	if last, err := r.Last(ctx, BroadcastReferral); err != nil || last != nil {
 		t.Fatalf("Last bo'sh bazada: %+v %v", last, err)
 	}
-	b, err := r.Start(ctx, BroadcastReferral, 7, 3)
-	if err != nil || b.ID == 0 || b.Status != BroadcastRunning {
+	b := &Broadcast{Kind: BroadcastReferral, StartedBy: 7, Total: 3}
+	if err := r.Start(ctx, b); err != nil || b.ID == 0 || b.Status != BroadcastRunning {
 		t.Fatalf("Start: %+v %v", b, err)
 	}
-	// Ikkinchi e'lon birinchisi tugaguncha boshlanmaydi.
-	if _, err := r.Start(ctx, BroadcastReferral, 8, 3); !errors.Is(err, ErrConflict) {
-		t.Errorf("ikkinchi Start: err = %v, kutilgan ErrConflict", err)
+	// Birinchisi tugaguncha boshqa e'lon (boshqa turdagisi ham) boshlanmaydi.
+	for _, kind := range []string{BroadcastReferral, BroadcastMessage} {
+		if err := r.Start(ctx, &Broadcast{Kind: kind, StartedBy: 8, Total: 3}); !errors.Is(err, ErrConflict) {
+			t.Errorf("ikkinchi Start (%s): err = %v, kutilgan ErrConflict", kind, err)
+		}
 	}
 
 	if err := r.SetMessage(ctx, b.ID, 55); err != nil {
@@ -48,9 +50,13 @@ func TestBroadcastLifecycle(t *testing.T) {
 	if err != nil || last == nil || last.ID != b.ID || last.Status != BroadcastDone || last.FinishedAt == nil {
 		t.Errorf("Last: %+v %v", last, err)
 	}
-	// Yakunlangandan keyin yangi e'lon boshlash mumkin.
-	if _, err := r.Start(ctx, BroadcastReferral, 7, 3); err != nil {
-		t.Errorf("yangi Start: %v", err)
+	// Yakunlangandan keyin yangi e'lon boshlash mumkin; manba xabar saqlanadi.
+	msg := &Broadcast{Kind: BroadcastMessage, StartedBy: 7, Total: 3, SourceMessageID: 901}
+	if err := r.Start(ctx, msg); err != nil {
+		t.Fatalf("yangi Start: %v", err)
+	}
+	if running, _ := r.Running(ctx); len(running) != 1 || running[0].SourceMessageID != 901 || running[0].Kind != BroadcastMessage {
+		t.Errorf("/elon e'loni: %+v", running)
 	}
 }
 

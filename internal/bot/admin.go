@@ -123,6 +123,9 @@ func (h *Handler) setAdminCommands(chatID int64) {
 		{Text: "foydalanuvchilar", Description: "Foydalanuvchilar ro'yxati"},
 		{Text: "backup", Description: "Bazaning zaxira nusxasi"},
 	}
+	if h.broadcastOn() {
+		cmds = append(cmds, tele.Command{Text: "elon", Description: "Hammaga xabar yuborish"})
+	}
 	if h.referralOn() {
 		cmds = append(cmds,
 			tele.Command{Text: "taklif", Description: "Do'stlarni taklif qilish"},

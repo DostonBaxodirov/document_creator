@@ -3,7 +3,7 @@ package storage
 // Admin e'lonlari: barcha foydalanuvchilarga (sessiyalar jadvali bo'yicha)
 // xabar yuborish jarayoni. Jarayon holati va kursori (oxirgi yuborilgan
 // foydalanuvchi) bazada saqlanadi — bot qayta ishga tushsa, e'lon to'xtagan
-// joyidan davom etadi.
+// joyidan davom etadi. Bir vaqtda faqat bitta e'lon yuboriladi.
 
 import (
 	"context"
@@ -15,9 +15,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// E'lon turlari.
+// E'lon turlari. Qiymatlar bazada saqlanadi, shuning uchun o'zgartirmang.
 const (
-	BroadcastReferral = "referral" // do'stlarni taklif qilish e'loni
+	BroadcastReferral = "referral" // do'stlarni taklif qilish e'loni (har biriga shaxsiy havola bilan)
+	BroadcastMessage  = "message"  // admin yozgan istalgan xabar (/elon) — oluvchilarga nusxasi boradi
 )
 
 // E'lon holatlari. Qiymatlar bazada saqlanadi, shuning uchun o'zgartirmang.
@@ -30,9 +31,11 @@ const (
 // Broadcast — bitta e'lon va uni yuborish jarayoni.
 type Broadcast struct {
 	ID   uint   `gorm:"primaryKey"`
-	Kind string `gorm:"size:32;not null;uniqueIndex:idx_broadcasts_running,where:status = 'running'"`
-	// Status — BroadcastRunning | BroadcastDone | BroadcastCancelled.
-	Status    string `gorm:"size:16;not null"`
+	Kind string `gorm:"size:32;not null"`
+	// Status — BroadcastRunning | BroadcastDone | BroadcastCancelled. Bir
+	// vaqtda faqat bitta e'lon "running" bo'lishi mumkin (qisman unique indeks):
+	// ikkita parallel e'lon Telegram tezlik cheklovidan oshib ketadi.
+	Status    string `gorm:"size:16;not null;uniqueIndex:idx_broadcasts_running,where:status = 'running'"`
 	StartedBy int64  `gorm:"not null"`           // e'lonni boshlagan adminning Telegram ID si
 	MessageID int    `gorm:"not null;default:0"` // admin chatidagi jarayon xabari
 
@@ -46,6 +49,11 @@ type Broadcast struct {
 
 	CreatedAt  time.Time
 	FinishedAt *time.Time
+
+	// SourceMessageID — BroadcastMessage turida e'lon qilinayotgan xabar:
+	// admin chatidagi (StartedBy) xabar ID si; oluvchilarga uning nusxasi
+	// (copyMessage) yuboriladi.
+	SourceMessageID int `gorm:"not null;default:0"`
 }
 
 // Processed ko'rib chiqilgan oluvchilar soni.
@@ -67,19 +75,21 @@ func NewBroadcastRepository(db *gorm.DB) *BroadcastRepository {
 	return &BroadcastRepository{db: db}
 }
 
-// Start yangi e'lonni "running" holatida yaratadi. Shu turdagi e'lon
-// allaqachon yuborilayotgan bo'lsa (masalan, ikki admin bir vaqtda bosgan)
-// ErrConflict qaytaradi — buni bazadagi qisman unique indeks kafolatlaydi.
-func (r *BroadcastRepository) Start(ctx context.Context, kind string, adminID int64, total int) (*Broadcast, error) {
-	b := &Broadcast{Kind: kind, Status: BroadcastRunning, StartedBy: adminID, Total: total}
+// Start e'lonni "running" holatida yaratadi: b da Kind, StartedBy, Total va
+// (BroadcastMessage turida) SourceMessageID to'ldirilgan bo'lishi kerak; ID va
+// Status shu yerda yoziladi. Boshqa e'lon allaqachon yuborilayotgan bo'lsa
+// (masalan, ikki admin bir vaqtda bosgan) ErrConflict qaytaradi — buni
+// bazadagi qisman unique indeks kafolatlaydi.
+func (r *BroadcastRepository) Start(ctx context.Context, b *Broadcast) error {
+	b.ID, b.Status = 0, BroadcastRunning
 	res := r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(b)
 	if res.Error != nil {
-		return nil, fmt.Errorf("storage: e'lonni yaratib bo'lmadi: %w", res.Error)
+		return fmt.Errorf("storage: e'lonni yaratib bo'lmadi: %w", res.Error)
 	}
 	if res.RowsAffected != 1 {
-		return nil, ErrConflict
+		return ErrConflict
 	}
-	return b, nil
+	return nil
 }
 
 // SetMessage admin chatidagi jarayon xabari identifikatorini saqlaydi.

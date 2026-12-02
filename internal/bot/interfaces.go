@@ -65,7 +65,7 @@ type StatsStore interface {
 
 // BroadcastStore — admin e'lonlari ombori (internal/storage.BroadcastRepository).
 type BroadcastStore interface {
-	Start(ctx context.Context, kind string, adminID int64, total int) (*storage.Broadcast, error)
+	Start(ctx context.Context, b *storage.Broadcast) error
 	SetMessage(ctx context.Context, id uint, messageID int) error
 	SaveProgress(ctx context.Context, b *storage.Broadcast) error
 	Finish(ctx context.Context, b *storage.Broadcast, status string) error
