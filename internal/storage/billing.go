@@ -108,6 +108,14 @@ type Order struct {
 	// Bonusli buyurtmada Price — foydalanuvchi to'laydigan qism, buyurtmaning
 	// to'liq qiymati — Price + Discount. Ustun 00002 migratsiyasida qo'shilgan.
 	Discount int `gorm:"not null;default:0"`
+
+	// FailCount, LastError va FailedAt — generatsiya xato bilan tugagan
+	// (yoki bot qayta ishga tushib uzilgan) urinishlar soni, oxirgi xato
+	// sababi va vaqti. Admin ularni /xatolar bilan ko'radi. Ustunlar 00007
+	// migratsiyasida qo'shilgan.
+	FailCount int    `gorm:"not null;default:0"`
+	LastError string `gorm:"size:512"`
+	FailedAt  *time.Time
 }
 
 // Value buyurtmaning to'liq qiymati: to'langan qism va bonus qoplagan qism.

@@ -266,10 +266,14 @@ func (h *Handler) finishWithError(s *storage.Session, chat *tele.Chat, log *zap.
 	if _, err := h.cas(ctx, s.UserID, StateGenerating, StateConfirm); err != nil {
 		log.Error("failed to restore confirm state", zap.Error(err))
 	}
+	restarting := h.jobsCtx.Err() != nil
+	if restarting {
+		err = fmt.Errorf("bot qayta ishga tushirilayotgani uchun ish to'xtatildi: %w", err)
+	}
 
 	var msg string
 	switch {
-	case h.jobsCtx.Err() != nil:
+	case restarting:
 		msg = "🔧 Bot texnik sabablarga ko'ra qayta ishga tushirilmoqda. Bir necha daqiqadan so'ng «Qayta urinish» tugmasini bosing."
 	case errors.Is(err, context.DeadlineExceeded):
 		msg = "⌛ Tayyorlash juda uzoq davom etdi. Iltimos, qayta urinib ko'ring yoki hajmni (slaydlar/sahifalar sonini) kamaytiring."
@@ -281,13 +285,33 @@ func (h *Handler) finishWithError(s *storage.Session, chat *tele.Chat, log *zap.
 	if _, err := h.bot.Send(chat, msg, retryKeyboard()); err != nil {
 		log.Warn("failed to send error message", zap.Error(err))
 	}
-	// Buyurtma (to'langan yoki bepul) tayyorlanmay qolgani haqida adminlarga.
-	// Bot to'xtatilayotganda yubormaymiz — qayta ishga tushgach tiklanadi.
-	if h.jobsCtx.Err() == nil {
-		if notice := h.failureNotice(ctx, s, err, log); notice != "" {
-			h.toAdmins(notice)
-		}
+	// Bot to'xtatilayotgan bo'lsa ham: qayta ishga tushgach bu buyurtma
+	// "generating" holatida bo'lmaydi va RecoverInterrupted uni topmaydi.
+	h.reportFailure(ctx, s, err, log)
+}
+
+// reportFailure tayyorlanmay qolgan buyurtmani qayd etadi (admin uni /xatolar
+// da ko'radi) va bu haqda adminlarga buyurtma tafsilotlari, urinishlar soni
+// va xato sababi bilan xabar beradi. Buyurtmasiz (to'lov o'chirilgan) ishlar
+// uchun hech narsa qilmaydi.
+func (h *Handler) reportFailure(ctx context.Context, s *storage.Session, jobErr error, log *zap.Logger) {
+	if h.billing == nil || s.OrderID == nil {
+		return
 	}
+	if _, err := h.billing.MarkOrderFailed(ctx, *s.OrderID, errText(jobErr)); err != nil {
+		log.Warn("failed to record order failure", zap.Uint("order_id", *s.OrderID), zap.Error(err))
+	}
+	if notice := h.failureNotice(ctx, s, jobErr, log); notice != "" {
+		h.toAdmins(notice)
+	}
+}
+
+// errText xato matni (nil bo'lsa — "noma'lum xato").
+func errText(err error) string {
+	if err == nil {
+		return "noma'lum xato"
+	}
+	return err.Error()
 }
 
 // keepUploadAction generatsiya davomida "hujjat yuborilmoqda..." statusini
@@ -325,6 +349,10 @@ func waitMessage(workType string) string {
 	return msgGeneratingDeck
 }
 
+// errInterrupted — bot to'satdan to'xtab, generatsiya yakunlanmay qolganda
+// buyurtmaga yoziladigan xato sababi.
+var errInterrupted = errors.New("bot to'satdan to'xtab qoldi (crash yoki majburiy to'xtatish) — ish yakunlanmay qoldi")
+
 // RecoverInterrupted bot to'satdan to'xtab qolgan (crash, deploy) paytda
 // "generating" holatida qolib ketgan sessiyalarni tasdiqlash holatiga
 // qaytaradi va foydalanuvchilarga qayta urinish tugmasini yuboradi.
@@ -341,9 +369,11 @@ func (h *Handler) RecoverInterrupted(ctx context.Context) {
 			continue
 		}
 		recovered++
+		log := h.log.With(zap.Int64("user_id", s.UserID))
 		if _, err := h.bot.Send(&tele.Chat{ID: s.ChatID}, msgInterrupted, retryKeyboard()); err != nil {
-			h.log.Warn("failed to notify user about interrupted job", zap.Int64("user_id", s.UserID), zap.Error(err))
+			log.Warn("failed to notify user about interrupted job", zap.Error(err))
 		}
+		h.reportFailure(ctx, &s, errInterrupted, log)
 	}
 	if recovered > 0 {
 		h.log.Info("recovered interrupted jobs", zap.Int("count", recovered))

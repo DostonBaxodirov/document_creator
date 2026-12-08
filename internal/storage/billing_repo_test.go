@@ -3,9 +3,12 @@ package storage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"gorm.io/gorm"
 )
@@ -582,5 +585,136 @@ func TestListPaymentsSince(t *testing.T) {
 		if got := paymentIDs(list); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, kutilgan %v", c.name, got, c.want)
 		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Tayyorlanmay qolgan buyurtmalar
+// ---------------------------------------------------------------------------
+
+func TestMarkOrderFailed(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	r := NewBillingRepository(db)
+	u := mkUser(t, r, 100)
+
+	paid := mkOrder(t, r, u, KindPlain, 7000, false, OrderPaid)
+	long := strings.Repeat("x", 1000)
+	for i, reason := range []string{"ai: timeout", long} {
+		ok, err := r.MarkOrderFailed(ctx, paid.ID, reason)
+		if err != nil || !ok {
+			t.Fatalf("%d-urinish: ok=%v err=%v", i+1, ok, err)
+		}
+	}
+	got, err := r.GetOrder(ctx, paid.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.FailCount != 2 || !recent(got.FailedAt) || utf8.RuneCountInString(got.LastError) != maxLastErrorRunes ||
+		got.Status != OrderPaid {
+		t.Errorf("fail_count=%d failed_at=%v last_error=%d belgi status=%s", got.FailCount, got.FailedAt,
+			utf8.RuneCountInString(got.LastError), got.Status)
+	}
+
+	// Yetkazilgan yoki to'lanmagan buyurtma o'zgarmaydi.
+	for _, status := range []string{OrderDelivered, OrderPending, OrderCancelled} {
+		o := mkOrder(t, r, u, KindPlain, 7000, false, status)
+		if ok, err := r.MarkOrderFailed(ctx, o.ID, "xato"); err != nil || ok {
+			t.Errorf("%s: ok=%v err=%v", status, ok, err)
+		}
+		if got, _ := r.GetOrder(ctx, o.ID); got.FailCount != 0 || got.FailedAt != nil {
+			t.Errorf("%s: buyurtma o'zgarmasligi kerak edi: %+v", status, got)
+		}
+	}
+}
+
+func TestListRetryOrders(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	r := NewBillingRepository(db)
+	sessions := NewSessionRepository(db)
+	const waiting, generating = "await_confirm", "generating"
+
+	ali := mkUser(t, r, 201)
+	if err := db.Model(ali).Update("username", "ali").Error; err != nil {
+		t.Fatal(err)
+	}
+	vali := mkUser(t, r, 202)
+	gani := mkUser(t, r, 203)
+
+	// ali: xato bilan tugagan, «Qayta urinish» kutilmoqda.
+	aliOrder := mkOrder(t, r, ali, KindPhoto, 10000, false, OrderPaid)
+	// vali: xato bilan tugagan, keyin boshqa ish boshlagan (sessiya bu buyurtmada emas).
+	valiOrder := mkOrder(t, r, vali, KindPlain, 7000, false, OrderPaid)
+	// gani: xato qayd etilmagan, lekin sessiya qayta urinishni kutmoqda
+	// (to'lov tasdiqlangan, generatsiya boshlanmay qolgan).
+	ganiOrder := mkOrder(t, r, gani, KindPlain, 5000, false, OrderPaid)
+	// Ro'yxatga kirmaydiganlar: yetkazilgan (oldin xato bo'lgan), xatosiz
+	// to'langan (kredit) va to'lov kutilayotgan.
+	delivered := mkOrder(t, r, ali, KindPlain, 7000, false, OrderPaid)
+	mkOrder(t, r, vali, KindPlain, 7000, false, OrderPaid)
+	mkOrder(t, r, gani, KindPlain, 7000, false, OrderPending)
+
+	base := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	for i, id := range []uint{valiOrder.ID, aliOrder.ID, delivered.ID} {
+		if _, err := r.MarkOrderFailed(ctx, id, fmt.Sprintf("xato %d", i)); err != nil {
+			t.Fatal(err)
+		}
+		at := base.Add(time.Duration(i) * time.Hour)
+		if err := db.Model(&Order{}).Where("id = ?", id).Update("failed_at", at).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.MarkOrderFailed(ctx, aliOrder.ID, "ai: timeout"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&Order{}).Where("id = ?", aliOrder.ID).Update("failed_at", base.Add(2*time.Hour)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetOrderStatus(ctx, delivered.ID, OrderPaid, OrderDelivered); err != nil {
+		t.Fatal(err)
+	}
+	// ganining buyurtmasi eng oxirgi yangilangan (failed_at yo'q — updated_at bo'yicha).
+	if err := db.Model(&Order{}).Where("id = ?", ganiOrder.ID).Update("updated_at", base.Add(3*time.Hour)).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	for _, s := range []Session{
+		{UserID: ali.TelegramUserID, ChatID: ali.TelegramUserID, State: waiting, OrderID: &aliOrder.ID},
+		{UserID: vali.TelegramUserID, ChatID: vali.TelegramUserID, State: "await_topic"},
+		{UserID: gani.TelegramUserID, ChatID: gani.TelegramUserID, State: waiting, OrderID: &ganiOrder.ID},
+	} {
+		if err := sessions.Save(ctx, &s); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	list, total, err := r.ListRetryOrders(ctx, waiting, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]uint, len(list))
+	for i, o := range list {
+		ids[i] = o.ID
+	}
+	if want := []uint{ganiOrder.ID, aliOrder.ID, valiOrder.ID}; total != 3 || !slices.Equal(ids, want) {
+		t.Fatalf("ro'yxat %v total=%d, kutilgan %v total=3", ids, total, want)
+	}
+	if g, a, v := list[0], list[1], list[2]; g.SessionState != waiting || g.FailCount != 0 ||
+		a.SessionState != waiting || a.Username != "ali" || a.FailCount != 2 || a.LastError != "ai: timeout" ||
+		a.Price != 10000 || a.Kind != KindPhoto || v.SessionState != "" || v.FailCount != 1 {
+		t.Errorf("maydonlar noto'g'ri:\n%+v\n%+v\n%+v", g, a, v)
+	}
+
+	// Qayta tayyorlanayotgan buyurtma ham ro'yxatda (holati bilan).
+	if _, err := sessions.CompareAndSwapState(ctx, ali.TelegramUserID, waiting, generating); err != nil {
+		t.Fatal(err)
+	}
+	list, total, err = r.ListRetryOrders(ctx, waiting, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 3 || len(list) != 2 || list[1].ID != aliOrder.ID || list[1].SessionState != generating {
+		t.Errorf("limit 2: %d ta total=%d %+v", len(list), total, list)
 	}
 }

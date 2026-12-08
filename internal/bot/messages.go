@@ -68,6 +68,7 @@ const (
 		"/report — to'lovlar hisoboti (1 kun, 1 hafta, 1 oy yoki hammasi; matn yoki CSV)\n" +
 		"/chek ID — chek rasmini ko'rish (masalan: /chek 12)\n" +
 		"/tekshiruv — tekshiruvdagi barcha cheklarni ✅/❌ tugmalari bilan qayta olish\n" +
+		"/xatolar — xato bilan tugagan va foydalanuvchiga «Qayta urinish» yuborilgan buyurtmalar\n" +
 		"/statistika — tashrif buyuruvchilar soni (bugun, 7 va 30 kun, kunlar bo'yicha)\n" +
 		"/foydalanuvchilar — foydalanuvchilar ro'yxati (1 kun, 1 hafta, 1 oy yoki hammasi; matn yoki CSV)\n" +
 		"/elon — barcha foydalanuvchilarga istalgan xabar (matn, rasm, video, fayl, ovozli xabar) yuborish\n" +

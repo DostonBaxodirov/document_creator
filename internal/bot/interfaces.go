@@ -32,6 +32,9 @@ type BillingStore interface {
 	SaveOrder(ctx context.Context, o *storage.Order) error
 	GetOrder(ctx context.Context, id uint) (*storage.Order, error)
 	SetOrderStatus(ctx context.Context, id uint, from, to string) (bool, error)
+	// Tayyorlanmay qolgan buyurtmalar (failures.go).
+	MarkOrderFailed(ctx context.Context, id uint, reason string) (bool, error)
+	ListRetryOrders(ctx context.Context, waitingState string, limit int) ([]storage.RetryOrder, int, error)
 
 	SubmitPayment(ctx context.Context, p *storage.Payment) error
 	ReviewPayment(ctx context.Context, paymentID uint, approve bool, adminID int64) (*storage.Payment, *storage.Order, error)

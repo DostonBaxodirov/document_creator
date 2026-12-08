@@ -174,18 +174,18 @@ func failureText(pc purchase, jobErr error) string {
 	if pc.order != nil {
 		kind = pc.order.Kind
 	}
-	errText := "noma'lum xato"
-	if jobErr != nil {
-		errText = jobErr.Error()
-	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "⚠️ <b>Buyurtma #%d tayyorlanmadi</b>\n", *s.OrderID)
 	b.WriteString(customerLine(s.UserID, s.Username) + "\n")
 	fmt.Fprintf(&b, "📌 %s%s\n📝 %s\n", e(orderLabel(s.WorkType, kind)), volumeSuffix(s.WorkType, s.Volume),
 		e(textutil.TruncateHard(sessionTopic(s), 200)))
 	b.WriteString(paymentLine(pc) + "\n")
-	fmt.Fprintf(&b, "❗ <b>Xato:</b> <code>%s</code>\n\n", e(textutil.TruncateHard(errText, maxNoticeErrRunes)))
-	b.WriteString("Foydalanuvchiga «Qayta urinish» tugmasi yuborildi, to'lovi saqlanib qoladi.")
+	if pc.order != nil && pc.order.FailCount > 1 {
+		fmt.Fprintf(&b, "🔁 <b>Urinishlar:</b> %d marta tayyorlanmadi\n", pc.order.FailCount)
+	}
+	fmt.Fprintf(&b, "❗ <b>Xato:</b> <code>%s</code>\n\n", e(textutil.TruncateHard(errText(jobErr), maxNoticeErrRunes)))
+	b.WriteString("Foydalanuvchiga «Qayta urinish» tugmasi yuborildi, to'lovi saqlanib qoladi.\n" +
+		"Barcha tayyorlanmay qolgan buyurtmalar: /xatolar")
 	return b.String()
 }
 

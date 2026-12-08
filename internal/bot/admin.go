@@ -119,6 +119,7 @@ func (h *Handler) setAdminCommands(chatID int64) {
 		{Text: "report", Description: "To'lovlar hisoboti"},
 		{Text: "chek", Description: "Chekni ko'rish: /chek ID"},
 		{Text: "tekshiruv", Description: "Tekshiruvdagi cheklarni qayta olish"},
+		{Text: "xatolar", Description: "Tayyorlanmay qolgan buyurtmalar (qayta urinish)"},
 		{Text: "statistika", Description: "Tashrif buyuruvchilar statistikasi"},
 		{Text: "foydalanuvchilar", Description: "Foydalanuvchilar ro'yxati"},
 		{Text: "backup", Description: "Bazaning zaxira nusxasi"},

@@ -442,6 +442,10 @@ func (h *Handler) returnToPayment(o *storage.Order, text string) {
 // Qayta ishga tushganda tiklash
 // ---------------------------------------------------------------------------
 
+// errNotStarted — to'lov tasdiqlangan, lekin bot qayta ishga tushib,
+// generatsiya boshlanmay qolganda buyurtmaga yoziladigan sabab.
+var errNotStarted = errors.New("to'lov tasdiqlangan, lekin bot qayta ishga tushib, tayyorlash boshlanmay qoldi")
+
 // recoverReviews chek tekshiruvi o'rtasida uzilib qolgan sessiyalarni tiklaydi:
 // chek hali saqlanmagan bo'lsa — foydalanuvchidan qayta yuborish so'raladi;
 // to'lov tasdiqlangan, lekin generatsiya boshlanmagan bo'lsa — "Qayta urinish"
@@ -483,8 +487,12 @@ func (h *Handler) recoverReviews(ctx context.Context) {
 		if err != nil || !ok {
 			continue
 		}
+		log := h.log.With(zap.Int64("user_id", s.UserID))
 		if _, err := h.bot.Send(chat, text, markup); err != nil {
-			h.log.Warn("failed to notify user about interrupted receipt check", zap.Int64("user_id", s.UserID), zap.Error(err))
+			log.Warn("failed to notify user about interrupted receipt check", zap.Error(err))
+		}
+		if to == StateConfirm {
+			h.reportFailure(ctx, &s, errNotStarted, log)
 		}
 	}
 }

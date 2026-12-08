@@ -179,6 +179,7 @@ func (h *Handler) Register(b *tele.Bot) {
 	b.Handle("/report", h.onReport)
 	b.Handle("/chek", h.onChek)
 	b.Handle("/tekshiruv", h.onPendingChecks)
+	b.Handle("/xatolar", h.onFailedOrders)
 	b.Handle("/statistika", h.onStats)
 	b.Handle("/foydalanuvchilar", h.onUsers)
 	b.Handle("/backup", h.onBackup)
