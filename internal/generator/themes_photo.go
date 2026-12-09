@@ -1,11 +1,12 @@
 package generator
 
 // themes_photo.go — rasmli dizaynlar: titul va yakuniy slaydda katta
-// fotosurat (Deck.CoverImage), har bir mazmunli slaydda rasm (Slide.Image):
-// mos maketda — yon panelda, keng maketda (jarayon, vaqt chizig'i, taqqoslash
-// va h.k.) — slayd tepasida sarlavha orqasidagi bannerda. Rasm bo'lmasa
-// (provayder ulanmagan yoki xato bergan), uning o'rnida dizaynning bezakli
-// foni chiziladi — taqdimot baribir chiroyli.
+// fotosurat (Deck.CoverImage), matnli mazmunli slaydlarda rasm (Slide.Image,
+// yon tomonda yoki Panorama'da tepadagi bannerda). Sxema va diagrammali
+// slaydlar (jarayon, vaqt chizig'i, taqqoslash va h.k.) to'liq maydonda,
+// rasmsiz chiziladi (theme.takesPhoto). Rasm bo'lmasa (provayder ulanmagan
+// yoki xato bergan), uning o'rnida dizaynning bezakli foni chiziladi —
+// taqdimot baribir chiroyli.
 
 import "math"
 
@@ -112,8 +113,8 @@ const (
 	bannerTextRight = 7.45
 )
 
-// photoHeader keng maketli slaydda rasmni slayd tepasidagi bannerga qo'yadi
-// (yon panel matnni siqib qo'ymasligi uchun): chapda shade rangidagi maydonda
+// photoHeader AI maxsus dizaynning keng maketli slaydida rasmni slayd
+// tepasidagi bannerga qo'yadi (yon panel matnni siqib qo'ymasligi uchun): chapda shade rangidagi maydonda
 // oq sarlavha va lead, o'ngda qoplamasiz ochiq rasm, ostida rangli chiziq
 // (bar) va rasm ustida sahifa raqami. Mazmun maydoni boshlanadigan y ni
 // qaytaradi.
@@ -261,9 +262,6 @@ func journalClosing(t *theme, c *canvas, d *Deck) {
 func journalChrome(t *theme, c *canvas, s slideInfo) rect {
 	p := t.pal
 	c.bg = solid(p.bg)
-	if s.banner && s.photo != nil {
-		return t.bannerBody(c, s, t.photoHeader(c, s, "141414", solid(p.accent)))
-	}
 	c.text(rect{0.75, 0.08, 9.0, 0.32}, line1(s.university, 9.5, p.muted, t.bodyFont, "l"))
 	c.text(rect{10.0, 0.06, 2.58, 0.34}, textBody{anchor: "ctr", paras: []para{{align: "r", runs: []run{
 		{text: pageLabel(s), size: 10.5, bold: true, spc: 1, color: p.accent, font: t.bodyFont}}}}})
@@ -352,9 +350,6 @@ func natureClosing(t *theme, c *canvas, d *Deck) {
 func natureChrome(t *theme, c *canvas, s slideInfo) rect {
 	p := t.pal
 	c.bg = solid(p.bg)
-	if s.banner && s.photo != nil {
-		return t.bannerBody(c, s, t.photoHeader(c, s, "1E3B33", solid(p.accent)))
-	}
 	c.add(rect{-0.9, -0.9, 2.0, 2.0}, shape{geom: "ellipse", fill: solidA(p.primary, 8)})
 	c.add(rect{12.3, 6.5, 1.6, 1.6}, shape{geom: "ellipse", fill: solidA(p.accent, 12)})
 
@@ -452,9 +447,6 @@ func oceanClosing(t *theme, c *canvas, d *Deck) {
 func oceanChrome(t *theme, c *canvas, s slideInfo) rect {
 	p := t.pal
 	c.bg = solid(p.bg)
-	if s.banner && s.photo != nil {
-		return t.bannerBody(c, s, t.photoHeader(c, s, "0B3C5D", linear(0, p.secondary, "2F80ED")))
-	}
 	right := slideW - 0.75
 	if s.photo != nil {
 		// Rasm slaydning o'ng chetigacha yoyiladi.
@@ -573,9 +565,6 @@ func sunsetChrome(t *theme, c *canvas, s slideInfo) rect {
 	p := t.pal
 	c.darkMap = true
 	c.bg = solid(p.bg)
-	if s.banner && s.photo != nil {
-		return t.bannerBody(c, s, t.photoHeader(c, s, "0E0D11", linear(0, p.primary, p.secondary)))
-	}
 	glowDot(c, 12.4, 0.1, 2.8, p.primary, 12)
 
 	c.text(rect{0.75, 0.36, 10.3, 0.95}, textBody{anchor: "ctr", fit: true, minFit: 0.6, paras: []para{{runs: []run{t.hd(s.title, 28, p.text)}}}})

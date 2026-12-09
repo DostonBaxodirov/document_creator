@@ -97,10 +97,11 @@ type theme struct {
 	photoStyle string   // AI rasm promptiga qo'shiladigan uslub (inglizcha)
 	photoLeft  bool     // mazmunli slaydda rasm chap tomonda (aks holda o'ngda)
 	photoFrame picFrame // mazmunli slayddagi rasm ramkasi
-	// photoBanner — rasm mazmunli slayd tepasida keng banner (yotiq rasm);
-	// banner mazmun kengligini kamaytirmaydi, shuning uchun deyarli barcha
-	// maketlarga rasm qo'yiladi.
+	// photoBanner — rasm mazmunli slayd tepasida keng banner (yotiq rasm).
 	photoBanner bool
+	// photoShape, coverShape — mazmunli slayd va titul rasmi shakli
+	// (PhotoAuto — Design.SlideShape va Design.CoverShape standartlari).
+	photoShape, coverShape PhotoShape
 
 	// custom — AI maxsus dizayni uchun variantlar (custom.go); tayyor
 	// dizaynlarda nil.
@@ -119,11 +120,13 @@ type slideInfo struct {
 	num, total  int
 	topic       string // qisqartirilgan mavzu
 	university  string // qisqartirilgan universitet nomi
-	// photo — slayd rasmi (rasmli dizaynlarda); chrome uni chizadi va matn
-	// uchun qolgan maydonni qaytaradi.
+	// photo — slayd rasmi (rasmli dizaynlarda, faqat rasm qo'yiladigan
+	// slaydlarda — theme.slidePhoto); chrome uni chizadi va matn uchun qolgan
+	// maydonni qaytaradi.
 	photo *Picture
-	// banner — rasm yon panelda emas, slayd tepasida sarlavha orqasida keng
-	// banner bo'lib chiziladi (keng maketlar uchun, photoHeader).
+	// banner — rasm yon panelda emas, slayd tepasida keng banner bo'lib
+	// chiziladi: tepadagi bannerli dizaynda (Panorama) va AI maxsus dizaynning
+	// keng maketlarida (photoHeader).
 	banner bool
 }
 

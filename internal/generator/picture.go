@@ -110,26 +110,54 @@ func layoutFitsPhoto(layout string) bool {
 	return false
 }
 
-// photoAsBanner slayd rasmi tepada keng banner bo'lib (sarlavha orqasida)
-// chizilishini bildiradi: banner rasmli dizaynda — doim, yon panelli
-// dizaynda — yon panel matnni siqib qo'yadigan keng maketlarda
-// (normalizeSlide dan keyin chaqiriladi).
-func (t *theme) photoAsBanner(s Slide) bool {
-	return t.photoBanner || !photoFits(s)
+// PhotoShape — slaydga chiziladigan rasm shakli (rasm xizmatidan shu
+// proporsiyada so'raladi; slaydda rasm "cover" usulida qirqiladi).
+type PhotoShape int
+
+const (
+	// PhotoAuto — dizaynda shakl berilmagan: mazmunli slaydda tik rasm
+	// (tepadagi bannerli dizaynda — yotiq), titulda — yotiq.
+	PhotoAuto PhotoShape = iota
+	PhotoPortrait
+	PhotoLandscape
+	PhotoSquare
+)
+
+// Size rasm xizmatidan so'raladigan o'lcham (piksellarda; namunaviy
+// rasmlar ham shu proporsiyada chiziladi). PhotoAuto — tik.
+func (sh PhotoShape) Size() (w, h int) {
+	switch sh {
+	case PhotoLandscape:
+		return 1536, 1024
+	case PhotoSquare:
+		return 1024, 1024
+	}
+	return 1024, 1536
 }
 
-// SlideTakesPhoto slayd berilgan dizaynda rasm bilan chizilishini bildiradi.
-// Rasmli dizaynda har bir mazmunli slaydga rasm qo'yiladi: mos maketda — yon
-// panelda, keng maketda — tepadagi bannerda (SlidePhotoWide).
-func SlideTakesPhoto(themeID string, _ Slide) bool {
-	t := themeByID(themeID)
-	return t.ID == themeID && t.photos
+// takesPhoto slayd (normalizeSlide dan keyin) rasm bilan chizilishini
+// bildiradi. Tayyor rasmli dizaynda rasm faqat matnli, yon tomonida rasm
+// uchun joy bor slaydlarga qo'yiladi (photoFits): sxema va diagrammalar
+// (jarayon, vaqt chizig'i, taqqoslash, faktlar va h.k.) to'liq maydonda,
+// rasmsiz qoladi. AI maxsus dizaynda keng maketlarga ham rasm qo'yiladi —
+// tepadagi bannerda (tarif va'da qilgan rasmlar soni saqlanadi).
+func (t *theme) takesPhoto(s Slide) bool {
+	return t.photos && (t.custom != nil || photoFits(s))
 }
 
-// SlidePhotoWide slayd rasmi yotiq (tepadagi banner) bo'lishini bildiradi;
-// aks holda tik rasm (slayd yonidagi panel) so'raladi.
-func SlidePhotoWide(themeID string, s Slide) bool {
-	return DesignFor(themeID, nil).PhotoWide(s)
+// slidePhoto mazmunli slayd rasmini va u tepadagi bannerda chizilishini
+// qaytaradi (normalizeSlide dan keyin chaqiriladi).
+func (t *theme) slidePhoto(s Slide) (photo *Picture, banner bool) {
+	if s.Image == nil || !t.takesPhoto(s) {
+		return nil, false
+	}
+	return s.Image, t.photoBanner || (t.custom != nil && !photoFits(s))
+}
+
+// SlideTakesPhoto slayd berilgan dizaynda rasm bilan chizilishini bildiradi
+// (Design.SlideTakesPhoto).
+func SlideTakesPhoto(themeID string, s Slide) bool {
+	return DesignFor(themeID, nil).SlideTakesPhoto(s)
 }
 
 // ThemeHasPhotos dizayn rasmli ekanini bildiradi.

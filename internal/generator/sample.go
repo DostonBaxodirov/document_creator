@@ -22,15 +22,14 @@ func SampleDeck(themeID string) Deck {
 		return d
 	}
 	t := themeByID(themeID)
-	d.CoverImage = SamplePicture(1536, 1024, t.pal.primary, t.pal.accent)
+	design := Design{t}
+	w, h := design.CoverShape().Size()
+	d.CoverImage = SamplePicture(w, h, t.pal.primary, t.pal.accent)
 	k := 0
 	for i := range d.Slides {
-		if SlideTakesPhoto(themeID, d.Slides[i]) {
+		if design.SlideTakesPhoto(d.Slides[i]) {
 			c1, c2 := t.seriesColor(k), t.seriesColor(k+1)
-			w, h := 1024, 1536
-			if SlidePhotoWide(themeID, d.Slides[i]) {
-				w, h = 1536, 1024
-			}
+			w, h := design.SlideShape().Size()
 			d.Slides[i].Image = SamplePicture(w, h, c1, c2)
 			k++
 		}

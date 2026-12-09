@@ -390,18 +390,43 @@ func (d Design) PhotoPrompt(desc string) string {
 	return b.String()
 }
 
-// PhotoWide slayd rasmi yotiq (tepadagi banner) bo'lishini bildiradi;
-// aks holda tik rasm (yon panel).
-func (d Design) PhotoWide(s Slide) bool {
-	return d.t.photos && d.t.photoAsBanner(normalizeSlide(s))
+// SlideTakesPhoto slayd rasm bilan chizilishini bildiradi: tayyor rasmli
+// dizaynda — faqat matnli slaydlar (sxema va diagrammalar rasmsiz), AI maxsus
+// dizaynda — istalgan slayd (keng maketda rasm tepadagi bannerda).
+func (d Design) SlideTakesPhoto(s Slide) bool {
+	return d.t.takesPhoto(normalizeSlide(s))
 }
 
-// PhotoWideLayout — PhotoWide ning faqat maketga qarab taxmini (slayd matni
-// hali yozilmagan, masalan reja bosqichida): banner rasmli dizaynda — doim
-// yotiq, aks holda yon panelga sig'adigan maketlarda tik, qolganlarida yotiq.
-// Rasmsiz dizaynda — false.
-func (d Design) PhotoWideLayout(layout string) bool {
-	return d.t.photos && (d.t.photoBanner || !layoutFitsPhoto(layout))
+// LayoutTakesPhoto — SlideTakesPhoto ning faqat maketga qarab taxmini (slayd
+// matni hali yozilmagan, masalan reja bosqichida).
+func (d Design) LayoutTakesPhoto(layout string) bool {
+	return d.t.photos && (d.Custom() || layoutFitsPhoto(layout))
+}
+
+// SlideShape mazmunli slayd rasmi shakli: AI maxsus dizaynda — kvadrat,
+// tepadagi bannerli dizaynda — yotiq, aks holda dizayn shakli (standart — tik).
+func (d Design) SlideShape() PhotoShape {
+	switch {
+	case d.Custom():
+		return PhotoSquare
+	case d.t.photoShape != PhotoAuto:
+		return d.t.photoShape
+	case d.t.photoBanner:
+		return PhotoLandscape
+	}
+	return PhotoPortrait
+}
+
+// CoverShape titul (va yakuniy) slayd rasmi shakli: AI maxsus dizaynda —
+// kvadrat, aks holda dizayn shakli (standart — yotiq).
+func (d Design) CoverShape() PhotoShape {
+	switch {
+	case d.Custom():
+		return PhotoSquare
+	case d.t.coverShape != PhotoAuto:
+		return d.t.coverShape
+	}
+	return PhotoLandscape
 }
 
 // PhotoSlides n ta rasm qo'yiladigan slaydlar indekslarini (o'sish tartibida)

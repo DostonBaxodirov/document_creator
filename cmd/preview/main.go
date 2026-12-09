@@ -52,6 +52,7 @@ import (
 	"go.uber.org/zap"
 
 	"telegram-presentation-bot/internal/config"
+	"telegram-presentation-bot/internal/generation"
 	"telegram-presentation-bot/internal/generator"
 	"telegram-presentation-bot/internal/images"
 	"telegram-presentation-bot/internal/lang"
@@ -192,22 +193,18 @@ const refsSuffix = "-refs"
 const photoSuffix = "-ai"
 
 // addPhotos namunaviy rasmlarni haqiqiy AI rasmlar bilan almashtiradi
-// (bot bilan bir xil: titul uchun yotiq, yon panel uchun tik, tepadagi
-// banner uchun yotiq rasm). provider — rasmni chizgan provayder nomi
+// (bot bilan bir xil: rasm qo'yiladigan slaydlar va shakllar dizayndan). provider — rasmni chizgan provayder nomi
 // ("-" — birorta ham rasm chizilmadi).
 func addPhotos(ctx context.Context, svc *images.Service, d *generator.Deck) (placed, total int, provider string) {
 	cover, descs := generator.SamplePhotoPrompts(d.Theme)
-	reqs := []images.Request{{Prompt: generator.PhotoPrompt(d.Theme, cover), Shape: images.Landscape}}
+	design := generator.DesignFor(d.Theme, d.Custom)
+	reqs := []images.Request{{Prompt: design.PhotoPrompt(cover), Shape: generation.ImageShape(design.CoverShape())}}
 	targets := []int{-1}
 	d.CoverImage = nil
 	for i := range d.Slides {
 		d.Slides[i].Image = nil
-		if i < len(descs) && generator.SlideTakesPhoto(d.Theme, d.Slides[i]) {
-			slideShape := images.Portrait
-			if generator.SlidePhotoWide(d.Theme, d.Slides[i]) {
-				slideShape = images.Landscape
-			}
-			reqs = append(reqs, images.Request{Prompt: generator.PhotoPrompt(d.Theme, descs[i]), Shape: slideShape})
+		if i < len(descs) && design.SlideTakesPhoto(d.Slides[i]) {
+			reqs = append(reqs, images.Request{Prompt: design.PhotoPrompt(descs[i]), Shape: generation.ImageShape(design.SlideShape())})
 			targets = append(targets, i)
 		}
 	}

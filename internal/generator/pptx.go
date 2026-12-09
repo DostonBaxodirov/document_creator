@@ -82,8 +82,8 @@ type Slide struct {
 	Lead      string // sarlavha ostidagi kirish gapi
 	Items     []Item
 	Highlight string // asosiy fikr, ta'rif yoki yakuniy xulosa
-	// Image — slayd yonidagi rasm (faqat rasmli dizaynlarda va mos maketlarda
-	// chiziladi — SlideTakesPhoto); nil bo'lsa slayd rasmsiz.
+	// Image — slayd rasmi (faqat rasmli dizaynlarda va rasm qo'yiladigan
+	// slaydlarda chiziladi — SlideTakesPhoto); nil bo'lsa slayd rasmsiz.
 	Image *Picture
 }
 
@@ -218,17 +218,14 @@ func renderDeck(t *theme, d *Deck) []slidePart {
 	uni := textutil.Truncate(d.University, footerUniRunes)
 	for i, s := range d.Slides {
 		s = normalizeSlide(s)
-		var photo *Picture
-		if t.photos && s.Image != nil {
-			photo = s.Image
-		}
+		photo, banner := t.slidePhoto(s)
 		c := newCanvas(paint{})
 		body := t.chrome(t, c, slideInfo{
 			title: s.Title, lead: s.Lead,
 			num: i + 2, total: total,
 			topic: topic, university: uni,
 			photo:  photo,
-			banner: photo != nil && t.photoAsBanner(s),
+			banner: banner,
 		})
 		renderContent(t, c, body, &s)
 		out = append(out, done(c))

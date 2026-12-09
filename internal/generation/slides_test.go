@@ -184,28 +184,33 @@ func TestBuildSlidesPicturesFromOutline(t *testing.T) {
 	}
 	gen.mu.Unlock()
 
-	// Titul + tavsifi bor 4 ta reja slaydi so'raladi; yozilmagan Shaharlar slaydining rasmi tashlanadi.
-	if !strings.Contains(r.out.Summary, "🖼 4/5 rasm (fake)") || !strings.Contains(r.out.Caption, "🖼 4 ta rasm") {
-		t.Errorf("4/5 rasm joylashishi kerak: %s | %s", r.out.Summary, r.out.Caption)
+	// Titul + tavsifi bor matnli reja slaydlari (Reja, Shaharlar) so'raladi:
+	// jarayon (Karvonlar) va xulosa — diagrammali, rasmsiz. Yozilmagan
+	// Shaharlar slaydining rasmi tashlanadi.
+	if !strings.Contains(r.out.Summary, "🖼 2/3 rasm (fake)") || !strings.Contains(r.out.Caption, "🖼 2 ta rasm") {
+		t.Errorf("2/3 rasm joylashishi kerak: %s | %s", r.out.Summary, r.out.Caption)
 	}
 
 	design := generator.DesignFor(generator.ThemeOcean, nil)
 	imgs.mu.Lock()
 	defer imgs.mu.Unlock()
-	if len(imgs.widths) != 5 {
-		t.Errorf("5 ta rasm so'ralishi kerak: %v", imgs.widths)
+	if len(imgs.widths) != 3 {
+		t.Errorf("3 ta rasm so'ralishi kerak: %v", imgs.widths)
 	}
-	// Shakl maket bo'yicha: reja va punktlar — yon panel (tik), jarayon va xulosa — banner (yotiq).
+	// Titul — yotiq, matnli slaydlar (yon panel) — tik.
 	wantShapes := map[string]images.Shape{
 		outlinePlanFixture.CoverImage:      images.Landscape,
 		outlinePlanFixture.Slides[0].Image: images.Portrait,
-		outlinePlanFixture.Slides[1].Image: images.Landscape,
 		outlinePlanFixture.Slides[2].Image: images.Portrait,
-		outlinePlanFixture.Slides[4].Image: images.Landscape,
 	}
 	for desc, shape := range wantShapes {
 		if got, ok := imgs.shapes[design.PhotoPrompt(desc)]; !ok || got != shape {
 			t.Errorf("%q: shakl %v (so'ralgan: %v), kutilgan %v", desc, got, ok, shape)
+		}
+	}
+	for _, desc := range []string{outlinePlanFixture.Slides[1].Image, outlinePlanFixture.Slides[4].Image} {
+		if _, ok := imgs.shapes[design.PhotoPrompt(desc)]; ok {
+			t.Errorf("%q: diagrammali slayd uchun rasm so'ralmasligi kerak", desc)
 		}
 	}
 
@@ -215,8 +220,8 @@ func TestBuildSlidesPicturesFromOutline(t *testing.T) {
 	if deck.CoverImage == nil || deck.CoverImage.W != imgs.widths[design.PhotoPrompt(outlinePlanFixture.CoverImage)] {
 		t.Errorf("titul rasmi noto'g'ri: %+v", deck.CoverImage)
 	}
-	// Generator tartibi: Reja, Savdo, Karvonlar, Xulosa.
-	wantDesc := []string{outlinePlanFixture.Slides[0].Image, "", outlinePlanFixture.Slides[1].Image, outlinePlanFixture.Slides[4].Image}
+	// Generator tartibi: Reja, Savdo, Karvonlar, Xulosa (oxirgi ikkisi rasmsiz).
+	wantDesc := []string{outlinePlanFixture.Slides[0].Image, "", "", ""}
 	if len(deck.Slides) != len(wantDesc) {
 		t.Fatalf("slaydlar soni %d, kutilgan %d", len(deck.Slides), len(wantDesc))
 	}
@@ -240,16 +245,16 @@ func TestBuildSlidesFallbackWithoutOutline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Titul + tavsifi bor 4 ta slayd.
-	if !strings.Contains(out.Summary, "🖼 5/5 rasm") {
-		t.Errorf("5 ta rasm joylashishi kerak: %s", out.Summary)
+	// Titul + tavsifi bor matnli slaydlar (Reja, Shaharlar).
+	if !strings.Contains(out.Summary, "🖼 3/3 rasm") {
+		t.Errorf("3 ta rasm joylashishi kerak: %s", out.Summary)
 	}
 	design := generator.DesignFor(generator.ThemeOcean, nil)
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	for i, sl := range cs.deck.Slides {
 		desc := outlinePlanFixture.Slides[i].Image
-		if desc == "" {
+		if desc == "" || !design.SlideTakesPhoto(sl) {
 			if sl.Image != nil {
 				t.Errorf("%s: rasm tavsifi yo'q slaydga rasm qo'yilmasligi kerak", sl.Title)
 			}
@@ -362,8 +367,10 @@ func TestPlanOutlinePictures(t *testing.T) {
 	op.CoverImage = ""
 	ready := generator.DesignFor(generator.ThemePanorama, nil)
 	p = planOutlinePictures(op, picturePlan{design: ready})
-	if len(p.reqs) != 6 || p.targets[0] != -1 || p.reqs[0].Prompt != ready.PhotoPrompt("a") || p.reqs[0].Shape != images.Landscape {
-		t.Fatalf("titul rasmi birinchi slayd tavsifidan, yotiq bo'lishi kerak: %+v", p.reqs)
+	// Titul (birinchi slayd tavsifidan) + matnli slaydlar A va D; jarayon,
+	// vaqt chizig'i va xulosa — rasmsiz.
+	if !slices.Equal(p.targets, []int{-1, 0, 3}) || p.reqs[0].Prompt != ready.PhotoPrompt("a") || p.reqs[0].Shape != images.Landscape {
+		t.Fatalf("titul rasmi birinchi slayd tavsifidan, yotiq bo'lishi kerak; joylar %v: %+v", p.targets, p.reqs)
 	}
 	for _, r := range p.reqs[1:] {
 		if r.Shape != images.Landscape {
