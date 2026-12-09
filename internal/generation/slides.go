@@ -65,7 +65,8 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 		plan = picturePlan{svc: tariff.Images, limit: customImageCount(o.Volume, tariff.ImagePercent)}
 	}
 	plan.design = generator.DesignFor(o.Design, spec)
-	photos := plan.design.Photos() && plan.svc != nil && plan.svc.Available()
+	// Maxsus dizayn rasmsiz rejimda rasmsiz chiziladi (tarif narxi o'zgarmaydi).
+	photos := plan.design.Photos() && (!custom || o.Photos) && plan.svc != nil && plan.svc.Available()
 
 	// Prompt tanlangan dizayn tuzilishiga moslanadi: AI dizayn chizadigan
 	// maketlardan tanlaydi, uning imzo maketlarini ishlatadi va matn hajmini

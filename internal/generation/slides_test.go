@@ -415,3 +415,47 @@ func TestBuildSlidesReferences(t *testing.T) {
 		})
 	}
 }
+
+// designAI — maxsus dizayn konsepsiyasini ham yozadigan soxta generator.
+type designAI struct{ outlineAI }
+
+func (*designAI) GenerateDesign(context.Context, ai.DesignRequest) (*ai.Design, error) {
+	return &ai.Design{Name: "Deep Ocean", Mood: "calm", Cover: "split", Header: "bar",
+		Colors: ai.DesignColors{Background: "#F3F7FA", Primary: "#0B4F6C", Accent: "#F2A541", Text: "#102A43"}}, nil
+}
+
+// TestCustomDesignFollowsPhotosMode — maxsus dizayn rasmli rejimda tarif
+// bo'yicha rasmlar bilan, rasmsiz rejimda esa rasmsiz chiziladi.
+func TestCustomDesignFollowsPhotosMode(t *testing.T) {
+	for _, photos := range []bool{true, false} {
+		gen := &designAI{}
+		imgs := newPromptImages()
+		tariffs := testTariffs()
+		tr := tariffs["standard"]
+		tr.AI, tr.Images = gen, imgs
+		tariffs["standard"] = tr
+		cs := &captureSlides{dir: t.TempDir()}
+		svc := New(Config{AI: gen, Slides: cs, Images: imgs, Tariffs: tariffs})
+		o := Order{WorkType: ai.WorkPresentation, Design: generator.ThemeCustom, Tariff: "standard",
+			Topic: "Ipak yo'li tarixi", Volume: len(outlinePlanFixture.Slides) + 2, Language: "uz", Photos: photos}
+		if _, err := svc.Build(t.Context(), o, &testProgress{}); err != nil {
+			t.Fatal(err)
+		}
+		if gen.req.Images != photos {
+			t.Errorf("photos=%v: AI so'rovida Images = %v", photos, gen.req.Images)
+		}
+		imgs.mu.Lock()
+		drawn := len(imgs.widths)
+		imgs.mu.Unlock()
+		if photos != (drawn > 0) {
+			t.Errorf("photos=%v: %d ta rasm chizildi", photos, drawn)
+		}
+		hasPic := cs.deck.CoverImage != nil
+		for _, s := range cs.deck.Slides {
+			hasPic = hasPic || s.Image != nil
+		}
+		if hasPic != photos {
+			t.Errorf("photos=%v: taqdimotda rasm bor = %v", photos, hasPic)
+		}
+	}
+}

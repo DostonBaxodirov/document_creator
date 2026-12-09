@@ -26,6 +26,7 @@ const (
 	StateLanguage     State = "await_language"     // ish tili tanlanishi kutilmoqda (inline tugmalar)
 	StateTopic        State = "await_topic"        // mavzu
 	StateVolume       State = "await_volume"       // hajm: slaydlar (taqdimot) yoki sahifalar (hujjat) soni
+	StatePhotos       State = "await_photos"       // taqdimot: rasmli yoki rasmsiz (oddiy) — inline tugmalar (photos.go)
 	StateDesign       State = "await_design"       // taqdimot yoki Word ish dizayni tanlanishi kutilmoqda (inline tugmalar)
 	StateTariff       State = "await_tariff"       // AI maxsus dizayn tarifi tanlanishi kutilmoqda (inline tugmalar)
 	StateStudent      State = "await_student"      // talabaning F.I.Sh.
@@ -42,8 +43,10 @@ const (
 
 // FSM ketma-ketligi:
 //
-//	/start → WorkType → Language → Topic → Volume → [Design → [Tariff]] → Student → University → Teacher → Requirements → [References] → Confirm → Generating → Idle
+//	/start → WorkType → Language → Topic → Volume → [Photos] → [Design → [Tariff]] → Student → University → Teacher → Requirements → [References] → Confirm → Generating → Idle
 //
+// Photos (rasmli yoki rasmsiz taqdimot; dizaynlar galereyasi shu bo'yicha
+// filtrlanadi) — faqat taqdimotda va rasm xizmati ulangan bo'lsa (photos.go).
 // Tariff qadami faqat "✨ Maxsus dizayn" tanlanganda (custom.go), References
 // (foydalanilgan adabiyotlar slaydi kerakmi) — faqat taqdimotda.
 //
@@ -52,7 +55,7 @@ const (
 //	Confirm → Payment (chek kutiladi) → Review (AI/admin tekshiradi) → Generating
 //
 // Design qadami faqat taqdimot uchun. Matnli qadamlar (Topic..Requirements)
-// quyidagi `steps` jadvalida tavsiflangan; WorkType, Language, Design, Tariff,
+// quyidagi `steps` jadvalida tavsiflangan; WorkType, Language, Photos, Design, Tariff,
 // Confirm va Generating holatlari inline tugmalar orqali boshqariladi.
 
 // Inline tugmalar uchun callback identifikatorlari (telebot "unique" maydoni).
@@ -171,9 +174,15 @@ var steps = map[State]step{
 	StateVolume: {
 		next: StateStudent,
 		// Taqdimot, mustaqil ish va referatda hajmdan keyin dizayn tanlanadi
-		// (amaliy topshiriq — doim Klassik uslubda).
+		// (amaliy topshiriq — doim Klassik uslubda). Taqdimotda dizayndan oldin
+		// rasmli yoki rasmsiz ekani so'raladi (rasm xizmati ulanmagan bo'lsa,
+		// onText bu savolni o'tkazib yuboradi).
 		route: func(s *storage.Session) State {
-			if w := ai.WorkType(s.WorkType); w.IsDocument() && !w.HasDesigns() {
+			w := ai.WorkType(s.WorkType)
+			switch {
+			case w == ai.WorkPresentation:
+				return StatePhotos
+			case w.IsDocument() && !w.HasDesigns():
 				return StateStudent
 			}
 			return StateDesign
@@ -393,6 +402,7 @@ func resetDraft(s *storage.Session) {
 	s.Requirements = ""
 	s.Tariff = ""
 	s.WithReferences = false
+	s.WithPhotos = false
 	s.OrderID = nil
 	s.FeedbackKind = ""
 	s.FeedbackOrderID = nil

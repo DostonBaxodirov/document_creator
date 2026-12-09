@@ -21,6 +21,8 @@ type designChoice struct {
 
 // resolveDesign dizayn tugmasi qiymatini ish turiga mos dizaynga aylantiradi:
 // maxsus dizayn — tarif tanlashga, tayyor dizaynlar — talaba ma'lumotlariga o'tadi.
+// Taqdimotning tayyor dizayni tanlangan rejimga (rasmli yoki rasmsiz) mos
+// bo'lishi kerak — boshqa rejim ro'yxatidagi eski tugma rad etiladi.
 func resolveDesign(s *storage.Session, data string) (designChoice, bool) {
 	switch {
 	case isResume(s):
@@ -39,7 +41,7 @@ func resolveDesign(s *storage.Session, data string) (designChoice, bool) {
 			return designChoice{id: t.ID, name: t.Name, label: t.Emoji + " " + html.EscapeString(t.Name), next: StateStudent}, true
 		}
 	default:
-		if t, ok := generator.FindTheme(data); ok {
+		if t, ok := generator.FindTheme(data); ok && t.Photos == s.WithPhotos {
 			return designChoice{id: t.ID, name: t.Name, label: t.Emoji + " " + html.EscapeString(t.Name), next: StateStudent}, true
 		}
 	}
@@ -58,18 +60,23 @@ func (h *Handler) designKeyboardFor(s *storage.Session) *tele.ReplyMarkup {
 	if isDoc(s) {
 		return docDesignKeyboard(h.customOn())
 	}
-	return designKeyboard(h.customOn())
+	return designKeyboard(h.customOn(), s.WithPhotos, h.photosOn())
 }
 
 // askDesign dizayn tanlash xabarini yuboradi: dizaynlar ko'rinishi rasmi
-// (bo'lsa) va har bir dizayn uchun tugma. Word ishlar uchun — Word dizaynlari.
+// (bo'lsa) va har bir dizayn uchun tugma. Taqdimotda — tanlangan rejimdagi
+// (rasmli yoki rasmsiz) dizaynlar, Word ishlar uchun — Word dizaynlari.
 func (h *Handler) askDesign(c tele.Context, s *storage.Session) error {
 	if isResume(s) {
 		return h.askResumeDesign(c)
 	}
-	text, path, cache := designPrompt(h.customOn()), h.opts.DesignPreview, &h.previewID
-	if isDoc(s) {
+	text, path, cache := designPrompt(h.customOn(), s.WithPhotos), h.opts.DesignPreview, &h.previewID
+	switch {
+	case isDoc(s):
 		text, path, cache = docDesignPrompt(h.customOn()), h.opts.DocDesignPreview, &h.docPreviewID
+	case s.WithPhotos:
+		// Rasmli dizaynlar o'z galereyasida (rasm bo'lmasa — xabar rasmsiz).
+		path, cache = h.opts.DesignPreviewPhotos, &h.previewPhotosID
 	}
 	keyboard := h.designKeyboardFor(s)
 	h.previewMu.Lock()
@@ -119,23 +126,26 @@ func docDesignPrompt(custom bool) string {
 	return b.String()
 }
 
-// designPrompt dizayn tanlash xabari matni (custom — AI maxsus dizayn yoqilgan).
-// Rasm izohi bo'lib yuboriladi — Telegram chegarasi 1024 belgi.
-func designPrompt(custom bool) string {
+// designPrompt dizayn tanlash xabari matni: tanlangan rejimdagi (photos —
+// rasmli) dizaynlar ro'yxati; custom — AI maxsus dizayn yoqilgan. Rasm izohi
+// bo'lib yuboriladi — Telegram chegarasi 1024 belgi.
+func designPrompt(custom, photos bool) string {
 	var b strings.Builder
-	b.WriteString("🎨 <b>Taqdimot dizaynini tanlang:</b>\n\n")
-	for i, t := range generator.Themes() {
-		photo := ""
-		if t.Photos {
-			photo = " 📷"
-		}
-		fmt.Fprintf(&b, "%d. %s <b>%s</b>%s — %s\n", i+1, t.Emoji, html.EscapeString(t.Name), photo, html.EscapeString(t.Description))
+	if photos {
+		b.WriteString("🎨 <b>Rasmli taqdimot dizaynini tanlang:</b>\n\n")
+	} else {
+		b.WriteString("🎨 <b>Taqdimot dizaynini tanlang (rasmsiz):</b>\n\n")
 	}
-	b.WriteString("\n📷 — mavzuga mos rasmlar bilan.\n")
+	for i, t := range generator.ThemesFor(photos) {
+		fmt.Fprintf(&b, "%d. %s <b>%s</b> — %s\n", i+1, t.Emoji, html.EscapeString(t.Name), html.EscapeString(t.Description))
+	}
+	if photos {
+		b.WriteString("\n<i>Rasmlar titul, yakuniy va matnli slaydlarda; sxema va diagrammalar toza qoladi.</i>\n")
+	} else {
+		b.WriteString("\n<i>Har bir dizaynning o'z tuzilishi bor: vaqt chizig'i, piramida, SWOT, sikl, sxema va boshqa maketlar.</i>\n")
+	}
 	if custom {
 		b.WriteString("✨ <b>Maxsus dizayn</b> — mavzungizga mos noyob dizayn noldan yaratiladi (3 ta tarif).")
-	} else {
-		b.WriteString("<i>Har bir dizaynning o'z tuzilishi bor: vaqt chizig'i, piramida, SWOT, sikl, sxema va boshqa maketlar.</i>")
 	}
 	return b.String()
 }

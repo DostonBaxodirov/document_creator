@@ -177,6 +177,19 @@ func Themes() []ThemeInfo {
 	return out
 }
 
+// ThemesFor taqdimot rejimidagi mavzular ro'yxatini (registr tartibida)
+// qaytaradi: photos true bo'lsa — rasmli dizaynlar, aks holda — rasmsizlari.
+// Bot dizaynlar galereyasi va tugmalarini shu ro'yxat bo'yicha raqamlaydi.
+func ThemesFor(photos bool) []ThemeInfo {
+	var out []ThemeInfo
+	for _, t := range themes {
+		if t.photos == photos {
+			out = append(out, t.ThemeInfo)
+		}
+	}
+	return out
+}
+
 // FindTheme ID bo'yicha mavzu ma'lumotlarini qaytaradi.
 func FindTheme(id string) (ThemeInfo, bool) {
 	for _, t := range themes {

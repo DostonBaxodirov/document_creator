@@ -10,12 +10,14 @@ import (
 	"telegram-presentation-bot/internal/generation"
 	"telegram-presentation-bot/internal/generator"
 	"telegram-presentation-bot/internal/storage"
+
+	tele "gopkg.in/telebot.v3"
 )
 
 func TestVolumeRoutesToDesign(t *testing.T) {
 	st := steps[StateVolume]
 	cases := map[ai.WorkType]State{
-		ai.WorkPresentation: StateDesign,
+		ai.WorkPresentation: StatePhotos, // taqdimot: avval rasmli yoki rasmsiz
 		ai.WorkIndependent:  StateDesign,
 		ai.WorkReferat:      StateDesign,
 		ai.WorkPractical:    StateStudent, // amaliy topshiriq — doim Klassik
@@ -30,10 +32,11 @@ func TestVolumeRoutesToDesign(t *testing.T) {
 	}
 }
 
-func TestDesignKeyboard(t *testing.T) {
-	kb := designKeyboard(false)
+// keyboardData tugmalar qiymatlari (qatorlar tartibida).
+func keyboardData(t *testing.T, rows [][]tele.InlineButton) []string {
+	t.Helper()
 	var ids []string
-	for _, row := range kb.InlineKeyboard {
+	for _, row := range rows {
 		if len(row) > 2 {
 			t.Errorf("qatorda %d ta tugma (ko'pi bilan 2)", len(row))
 		}
@@ -44,36 +47,63 @@ func TestDesignKeyboard(t *testing.T) {
 			ids = append(ids, b.Data)
 		}
 	}
-	themes := generator.Themes()
-	if len(ids) != len(themes) {
-		t.Fatalf("%d ta tugma, kutilgan %d", len(ids), len(themes))
-	}
-	for i, id := range ids {
-		if id != themes[i].ID {
-			t.Errorf("tugma %d: %q, kutilgan %q", i, id, themes[i].ID)
+	return ids
+}
+
+func TestDesignKeyboard(t *testing.T) {
+	for _, photos := range []bool{false, true} {
+		themes := generator.ThemesFor(photos)
+		ids := keyboardData(t, designKeyboard(false, photos, false).InlineKeyboard)
+		if len(ids) != len(themes) {
+			t.Fatalf("photos=%v: %d ta tugma, kutilgan %d", photos, len(ids), len(themes))
 		}
-	}
-	// Rasmli dizayn tugmalarida 📷 bor, rasmsizlarida — yo'q.
-	k := 0
-	for _, row := range kb.InlineKeyboard {
-		for _, b := range row {
-			if has := strings.Contains(b.Text, "📷"); has != themes[k].Photos {
-				t.Errorf("tugma %q: 📷 = %v, kutilgan %v", b.Text, has, themes[k].Photos)
+		for i, id := range ids {
+			if id != themes[i].ID {
+				t.Errorf("photos=%v: tugma %d: %q, kutilgan %q", photos, i, id, themes[i].ID)
 			}
-			k++
+			if themes[i].Photos != photos {
+				t.Errorf("photos=%v: %q boshqa rejim dizayni", photos, id)
+			}
 		}
+
+		// Rejim tugmasi — oxirgi qatorda, faqat toggle yoqilgan bo'lsa.
+		kb := designKeyboard(false, photos, true)
+		last := kb.InlineKeyboard[len(kb.InlineKeyboard)-1]
+		if len(last) != 1 || last[0].Data != designModeToggle {
+			t.Fatalf("photos=%v: oxirgi qatorda rejim tugmasi yo'q: %+v", photos, last)
+		}
+		want := "Rasmli dizaynlar"
+		if photos {
+			want = "Rasmsiz dizaynlar"
+		}
+		if !strings.Contains(last[0].Text, want) {
+			t.Errorf("photos=%v: rejim tugmasi %q", photos, last[0].Text)
+		}
+	}
+	if len(generator.ThemesFor(true))+len(generator.ThemesFor(false)) != len(generator.Themes()) {
+		t.Error("rasmli va rasmsiz dizaynlar birgalikda barcha dizaynlarni qamrashi kerak")
 	}
 }
 
 func TestDesignPromptAndSummary(t *testing.T) {
-	p := designPrompt(true)
-	for i, th := range generator.Themes() {
-		if !strings.Contains(p, strconv.Itoa(i+1)+". "+th.Emoji+" <b>"+th.Name+"</b>") {
-			t.Errorf("dizayn matnida %d. %s yo'q", i+1, th.Name)
+	for _, photos := range []bool{false, true} {
+		p := designPrompt(true, photos)
+		for i, th := range generator.ThemesFor(photos) {
+			if !strings.Contains(p, strconv.Itoa(i+1)+". "+th.Emoji+" <b>"+th.Name+"</b>") {
+				t.Errorf("photos=%v: dizayn matnida %d. %s yo'q", photos, i+1, th.Name)
+			}
 		}
-	}
-	if len([]rune(p)) > 1024 {
-		t.Errorf("rasm izohi Telegram chegarasidan (1024) uzun: %d", len([]rune(p)))
+		for _, th := range generator.ThemesFor(!photos) {
+			if strings.Contains(p, "<b>"+th.Name+"</b>") {
+				t.Errorf("photos=%v: boshqa rejim dizayni %s ko'rsatilgan", photos, th.Name)
+			}
+		}
+		if strings.Contains(p, "📷") {
+			t.Errorf("photos=%v: 📷 belgisi endi kerak emas", photos)
+		}
+		if len([]rune(p)) > 1024 {
+			t.Errorf("photos=%v: rasm izohi Telegram chegarasidan (1024) uzun: %d", photos, len([]rune(p)))
+		}
 	}
 
 	s := &storage.Session{WorkType: string(ai.WorkPresentation), Design: generator.ThemeModern, Topic: "T", Volume: 10}
@@ -98,20 +128,18 @@ func TestProgressText(t *testing.T) {
 	}
 }
 
-func TestDesignPromptMarksPhotoThemes(t *testing.T) {
-	p := designPrompt(false)
-	for _, th := range generator.Themes() {
-		line := th.Emoji + " <b>" + th.Name + "</b>"
-		if th.Photos {
-			line += " 📷"
-		}
-		if !strings.Contains(p, line) {
-			t.Errorf("dizayn matnida %q yo'q", line)
-		}
+func TestSummaryShowsPhotos(t *testing.T) {
+	s := &storage.Session{WorkType: string(ai.WorkPresentation), Design: generator.ThemeOcean, Topic: "T", Volume: 10, WithPhotos: true}
+	if !strings.Contains(summaryText(s), "Rasmlar:</b> ✅ bor") {
+		t.Errorf("rasmli taqdimot xulosada belgilanmagan:\n%s", summaryText(s))
 	}
-	s := &storage.Session{WorkType: string(ai.WorkPresentation), Design: generator.ThemeOcean, Topic: "T", Volume: 10}
-	if !strings.Contains(summaryText(s), "Okean 📷") {
-		t.Errorf("rasmli dizayn xulosada belgilanmagan:\n%s", summaryText(s))
+	s.WithPhotos, s.Design = false, generator.ThemeModern
+	if !strings.Contains(summaryText(s), "Rasmlar:</b> ❌ yo'q") {
+		t.Errorf("rasmsiz taqdimot xulosada belgilanmagan:\n%s", summaryText(s))
+	}
+	s.WorkType = string(ai.WorkIndependent)
+	if strings.Contains(summaryText(s), "Rasmlar:") {
+		t.Errorf("hujjat xulosasida rasmlar qatori bo'lmasligi kerak")
 	}
 }
 

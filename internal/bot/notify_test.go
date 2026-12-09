@@ -51,7 +51,7 @@ func TestPurchaseText(t *testing.T) {
 		got := purchaseText(tc.pc, out, 117*time.Second, at)
 		want := append([]string{
 			"✅ yetkazildi", "@talaba_01", "ID <code>682539979</code>", "tg://user?id=682539979",
-			"Sun&#39;iy intellekt &amp; ta&#39;lim", "Okean 📷", "<b>Slaydlar soni:</b> 20",
+			"Sun&#39;iy intellekt &amp; ta&#39;lim", "Okean", "Rasmlar:</b> ✅ bor", "<b>Slaydlar soni:</b> 20",
 			"Ali Valiyev", "TATU", "B. Karimov", "Har bir slaydda misol bo&#39;lsin",
 			"Sun_iy_intellekt.pptx", "19/19 rasm", "1 daq 57 s", "18.11.2026 13:26",
 		}, tc.want...)

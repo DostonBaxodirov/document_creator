@@ -105,6 +105,11 @@ type Order struct {
 	// References — taqdimotga "Foydalanilgan adabiyotlar" slaydi qo'shilsin
 	// (u Volume ga kiradi). Word ishlarda adabiyotlar ro'yxati doim bor.
 	References bool
+	// Photos — taqdimot rejimi: foydalanuvchi rasmli taqdimot tanlagan.
+	// Tayyor dizaynda rasmlar dizaynning o'ziga bog'liq (rasmli dizaynlar
+	// faqat shu rejimda taklif qilinadi va rasmli narxda hisoblanadi);
+	// maxsus dizaynda rasmlar faqat Photos bo'lsa chiziladi.
+	Photos bool
 
 	// Resume yoki Objective — anketa ma'lumotlari (ish turi rezyume yoki
 	// obyektivka bo'lsa). Rezyumeda Design — generator.ResumeTheme*,

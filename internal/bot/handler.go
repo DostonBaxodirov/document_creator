@@ -40,9 +40,11 @@ type Options struct {
 	Limits            config.LimitsConfig
 	MaxConcurrentJobs int
 	JobTimeout        time.Duration
-	// DesignPreview — dizayn mavzulari ko'rinishi rasmi (ixtiyoriy). Fayl
-	// bo'lmasa, dizayn tanlash xabari rasmsiz yuboriladi.
+	// DesignPreview — rasmsiz taqdimot dizaynlari ko'rinishi rasmi
+	// (ixtiyoriy). Fayl bo'lmasa, dizayn tanlash xabari rasmsiz yuboriladi.
 	DesignPreview string
+	// DesignPreviewPhotos — rasmli taqdimot dizaynlari ko'rinishi rasmi (ixtiyoriy).
+	DesignPreviewPhotos string
 	// DocDesignPreview — Word dizaynlari ko'rinishi rasmi (ixtiyoriy).
 	DocDesignPreview string
 	// ResumePreviewDir — rezyume dizaynlari namunalari papkasi: har bir
@@ -110,6 +112,7 @@ type Handler struct {
 	// identifikatori (keyingi safar fayl qayta yuklanmaydi).
 	previewMu        sync.Mutex
 	previewID        string
+	previewPhotosID  string   // rasmli taqdimot dizaynlari rasmi
 	docPreviewID     string   // Word dizaynlari rasmi
 	resumePreviewIDs []string // rezyume dizaynlari albomi (ResumeThemes tartibida)
 
@@ -196,6 +199,7 @@ func (h *Handler) Register(b *tele.Bot) {
 
 	b.Handle(&tele.Btn{Unique: cbWorkType}, h.onWorkType)
 	b.Handle(&tele.Btn{Unique: cbLanguage}, h.onLanguage)
+	b.Handle(&tele.Btn{Unique: cbPhotos}, h.onPhotos)
 	b.Handle(&tele.Btn{Unique: cbDesign}, h.onDesign)
 	b.Handle(&tele.Btn{Unique: cbTariff}, h.onTariff)
 	b.Handle(&tele.Btn{Unique: cbFormReuse}, h.onFormReuse)

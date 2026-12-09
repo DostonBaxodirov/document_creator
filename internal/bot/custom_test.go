@@ -68,13 +68,25 @@ func TestCustomPricing(t *testing.T) {
 
 func TestTariffPromptAndKeyboard(t *testing.T) {
 	h := customHandler(&fakeBilling{})
-	s := &storage.Session{WorkType: string(ai.WorkPresentation), Design: generator.ThemeCustom, Topic: "Okean ekologiyasi", Volume: 20}
+	s := &storage.Session{WorkType: string(ai.WorkPresentation), Design: generator.ThemeCustom, Topic: "Okean ekologiyasi", Volume: 20, WithPhotos: true}
 	p := h.tariffPrompt(s)
 	for _, want := range []string{"Okean ekologiyasi", "Standart", "6 000 so'm", "Optimal", "10 000 so'm", "Premium", "34 000 so'm",
 		"8 ta rasm", "10 ta rasm"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("tarif matnida %q yo'q:\n%s", want, p)
 		}
+	}
+	// Rasmsiz taqdimot: narxlar o'sha, rasmlar tilga olinmaydi.
+	plain := *s
+	plain.WithPhotos = false
+	pp := h.tariffPrompt(&plain)
+	for _, want := range []string{"6 000 so'm", "10 000 so'm", "34 000 so'm"} {
+		if !strings.Contains(pp, want) {
+			t.Errorf("rasmsiz tarif matnida %q yo'q:\n%s", want, pp)
+		}
+	}
+	if strings.Contains(pp, "rasm") {
+		t.Errorf("rasmsiz tarif matnida rasmlar tilga olinmasligi kerak:\n%s", pp)
 	}
 	kb := h.tariffKeyboard(s)
 	var data []string
@@ -94,18 +106,20 @@ func TestTariffPromptAndKeyboard(t *testing.T) {
 	}
 
 	// Dizayn tugmalari: AI maxsus dizayn birinchi qatorda (faqat yoqilgan bo'lsa).
-	if kb := designKeyboard(true); kb.InlineKeyboard[0][0].Data != generator.ThemeCustom {
-		t.Errorf("birinchi tugma AI maxsus dizayn bo'lishi kerak: %+v", kb.InlineKeyboard[0][0])
-	}
-	for _, row := range designKeyboard(false).InlineKeyboard {
-		for _, b := range row {
-			if b.Data == generator.ThemeCustom {
-				t.Error("o'chirilgan AI dizayn tugmasi ko'rsatilmasligi kerak")
+	for _, photos := range []bool{false, true} {
+		if kb := designKeyboard(true, photos, true); kb.InlineKeyboard[0][0].Data != generator.ThemeCustom {
+			t.Errorf("birinchi tugma AI maxsus dizayn bo'lishi kerak: %+v", kb.InlineKeyboard[0][0])
+		}
+		for _, row := range designKeyboard(false, photos, true).InlineKeyboard {
+			for _, b := range row {
+				if b.Data == generator.ThemeCustom {
+					t.Error("o'chirilgan AI dizayn tugmasi ko'rsatilmasligi kerak")
+				}
 			}
 		}
-	}
-	if p := designPrompt(true); !strings.Contains(p, "Maxsus dizayn") || len([]rune(p)) > 1024 {
-		t.Errorf("dizayn matni (%d belgi):\n%s", len([]rune(p)), p)
+		if p := designPrompt(true, photos); !strings.Contains(p, "Maxsus dizayn") || len([]rune(p)) > 1024 {
+			t.Errorf("dizayn matni (%d belgi):\n%s", len([]rune(p)), p)
+		}
 	}
 }
 
@@ -182,16 +196,20 @@ func TestNoAIMention(t *testing.T) {
 	h := customHandler(&fakeBilling{})
 	s := &storage.Session{WorkType: string(ai.WorkPresentation), Design: generator.ThemeCustom, Topic: "Okean", Volume: 20, Tariff: config.TariffPremium}
 	texts := map[string]string{
-		"welcome":   msgWelcome,
-		"noCustom":  msgNoCustomCfg,
-		"label":     customLabel,
-		"guide":     h.guideText(),
-		"pricing":   h.pricingText(),
-		"design":    designPrompt(true),
-		"docDesign": docDesignPrompt(true),
-		"tariff":    h.tariffPrompt(s),
-		"summary":   summaryText(s),
-		"orderName": orderLabel(s.WorkType, storage.AIKind(config.TariffOptimal)),
+		"welcome":     msgWelcome,
+		"noCustom":    msgNoCustomCfg,
+		"label":       customLabel,
+		"guide":       h.guideText(),
+		"pricing":     h.pricingText(),
+		"design":      designPrompt(true, false),
+		"designPhoto": designPrompt(true, true),
+		"docDesign":   docDesignPrompt(true),
+		"photos":      h.photosPrompt(),
+		"photosHint":  msgPhotosHint,
+		"noPhotos":    msgNoPhotos,
+		"tariff":      h.tariffPrompt(s),
+		"summary":     summaryText(s),
+		"orderName":   orderLabel(s.WorkType, storage.AIKind(config.TariffOptimal)),
 	}
 	for st, step := range steps {
 		if step.prompt != nil {
@@ -200,7 +218,13 @@ func TestNoAIMention(t *testing.T) {
 	}
 	for _, v := range tariffViews {
 		texts["tariff "+v.name] = v.about
+		texts["tariff plain "+v.name] = v.plain
 	}
+	plain := *s
+	plain.WithPhotos = false
+	texts["tariffPlain"] = h.tariffPrompt(&plain)
+	s.WithPhotos = true
+	texts["tariffPhoto"] = h.tariffPrompt(s)
 	for name, txt := range texts {
 		low := strings.ToLower(txt)
 		for _, w := range strings.FieldsFunc(txt, func(r rune) bool { return !unicode.IsLetter(r) }) {
