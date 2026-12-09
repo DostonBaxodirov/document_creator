@@ -82,8 +82,8 @@ type Slide struct {
 	Lead      string // sarlavha ostidagi kirish gapi
 	Items     []Item
 	Highlight string // asosiy fikr, ta'rif yoki yakuniy xulosa
-	// Image — slayd yonidagi rasm (faqat rasmli dizaynlarda va mos maketlarda
-	// chiziladi — SlideTakesPhoto); nil bo'lsa slayd rasmsiz.
+	// Image — slayd rasmi (faqat rasmli dizaynlarda va rasm qo'yiladigan
+	// slaydlarda chiziladi — SlideTakesPhoto); nil bo'lsa slayd rasmsiz.
 	Image *Picture
 }
 
@@ -111,6 +111,10 @@ type Deck struct {
 	// "Foydalanilgan adabiyotlar" slaydi chiziladi (ko'pi bilan
 	// maxReferenceItems ta yozuv).
 	References []string
+
+	// backdrops — Shisha kabi dizaynlarda rasmlarning xira fon nusxalari
+	// (manba rasm -> nusxa); Build ichida applyThemeFX to'ldiradi.
+	backdrops map[*Picture]*Picture
 }
 
 // labels taqdimot tiliga mos qotirilgan yozuvlar ("Bajardi", "Rahmat" ...).
@@ -165,7 +169,12 @@ func (g *PPTX) Build(ctx context.Context, deck Deck) (string, error) {
 
 	started := time.Now()
 	t := deckTheme(&deck)
-	limitPictures(&deck, maxMediaBytes)
+	applyThemeFX(t, &deck)
+	limit := maxMediaBytes
+	if deck.backdrops != nil {
+		limit -= backdropReserve
+	}
+	limitPictures(&deck, limit)
 	slides := renderDeck(t, &deck)
 
 	files, newNames := g.assemble(t, &deck, slides)
@@ -218,17 +227,15 @@ func renderDeck(t *theme, d *Deck) []slidePart {
 	uni := textutil.Truncate(d.University, footerUniRunes)
 	for i, s := range d.Slides {
 		s = normalizeSlide(s)
-		var photo *Picture
-		if t.photos && s.Image != nil {
-			photo = s.Image
-		}
+		photo, banner := t.slidePhoto(s)
 		c := newCanvas(paint{})
 		body := t.chrome(t, c, slideInfo{
 			title: s.Title, lead: s.Lead,
 			num: i + 2, total: total,
 			topic: topic, university: uni,
-			photo:  photo,
-			banner: photo != nil && t.photoAsBanner(s),
+			photo:    photo,
+			banner:   banner,
+			backdrop: d.backdrops[photo],
 		})
 		renderContent(t, c, body, &s)
 		out = append(out, done(c))

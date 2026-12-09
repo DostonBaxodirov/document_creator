@@ -296,8 +296,11 @@ func TestThemeStructure(t *testing.T) {
 		}
 		seen[info.ID] = info.Name
 	}
-	if len(Themes()) != 16 {
-		t.Errorf("dizaynlar soni %d, kutilgan 16", len(Themes()))
+	if len(Themes()) != 26 {
+		t.Errorf("dizaynlar soni %d, kutilgan 26", len(Themes()))
+	}
+	if n, m := len(ThemesFor(true)), len(ThemesFor(false)); n != 15 || m != 11 {
+		t.Errorf("rasmli %d, rasmsiz %d dizayn; kutilgan 15 va 11", n, m)
 	}
 	if st := DesignFor("mavjud-emas", nil).Structure(); !slices.Equal(st.Signature, DesignFor(DefaultTheme, nil).Structure().Signature) {
 		t.Errorf("noma'lum dizayn standart tuzilishni olishi kerak")

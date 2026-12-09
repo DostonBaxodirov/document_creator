@@ -3,6 +3,7 @@ package generator
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,7 +15,9 @@ var (
 )
 
 // checkPictures slayddagi har bir <p:pic> uchun .rels da rasm bog'lanishi va
-// ppt/media/ ichida fayl borligini tekshiradi; slayddagi rasmlar sonini qaytaradi.
+// ppt/media/ ichida fayl borligini tekshiradi; slayddagi turli rasm
+// fayllari sonini va ularning nomlarini qaytaradi (bitta rasm slaydda bir
+// necha marta chizilishi mumkin — masalan, tilimlarga bo'lingan rasm).
 func checkPictures(t *testing.T, files map[string][]byte, slide string) (pics int, media []string) {
 	t.Helper()
 	x := string(files[slide])
@@ -26,18 +29,21 @@ func checkPictures(t *testing.T, files map[string][]byte, slide string) (pics in
 			t.Errorf("%s: ppt/media/%s topilmadi", slide, m[2])
 		}
 	}
+	embedded := map[string]bool{}
 	for _, m := range picEmbedRe.FindAllStringSubmatch(x, -1) {
 		target, ok := relTargets[m[1]]
 		if !ok {
 			t.Errorf("%s: %s uchun rasm bog'lanishi yo'q", slide, m[1])
 		}
-		media = append(media, target)
-		pics++
+		if !embedded[m[1]] {
+			embedded[m[1]] = true
+			media = append(media, target)
+		}
 	}
-	if len(relTargets) != pics {
-		t.Errorf("%s: %d ta rasm bog'lanishi, %d ta <p:pic>", slide, len(relTargets), pics)
+	if len(relTargets) != len(embedded) {
+		t.Errorf("%s: %d ta rasm bog'lanishi, %d ta turli rasm", slide, len(relTargets), len(embedded))
 	}
-	return pics, media
+	return len(embedded), media
 }
 
 func TestPhotoThemes(t *testing.T) {
@@ -56,12 +62,27 @@ func TestPhotoThemes(t *testing.T) {
 			if !regexp.MustCompile(`<Default Extension="jpeg" ContentType="image/jpeg"/>`).Match(files[contentTypesPath]) {
 				t.Errorf("[Content_Types].xml da jpeg yozuvi yo'q")
 			}
+			// Xira fonli dizaynda (Shisha) har bir rasmning xira nusxasi ham bor.
+			th := themeByID(info.ID)
+			perPhoto := 1
+			if th.fx != nil && th.fx.backdrop != "" {
+				perPhoto = 2
+			}
 
 			total := len(d.Slides) + extraSlides
 			_, coverMedia := checkPictures(t, files, "ppt/slides/slide1.xml")
 			_, closingMedia := checkPictures(t, files, "ppt/slides/slide"+itoa(total)+".xml")
-			if len(coverMedia) != 1 || len(closingMedia) != 1 || coverMedia[0] != closingMedia[0] {
-				t.Errorf("titul va yakuniy slayd bitta rasm faylini ishlatishi kerak: %v %v", coverMedia, closingMedia)
+			// Yakuniy slayd titul rasmini (kollajda — titul rasmlarini) ishlatadi.
+			if len(coverMedia) == 0 || len(closingMedia) == 0 {
+				t.Errorf("titul va yakuniy slaydda rasm bo'lishi kerak: %v %v", coverMedia, closingMedia)
+			}
+			for _, m := range closingMedia {
+				if !slices.Contains(coverMedia, m) {
+					t.Errorf("yakuniy slayddagi %s titulda yo'q: %v %v", m, coverMedia, closingMedia)
+				}
+			}
+			if info.ID != ThemeCollage && len(coverMedia) != perPhoto {
+				t.Errorf("titulda %d ta rasm, kutilgan %d: %v", len(coverMedia), perPhoto, coverMedia)
 			}
 
 			withPhoto := 0
@@ -69,7 +90,7 @@ func TestPhotoThemes(t *testing.T) {
 				n, _ := checkPictures(t, files, "ppt/slides/slide"+itoa(i+2)+".xml")
 				want := 0
 				if SlideTakesPhoto(info.ID, s) {
-					want = 1
+					want = perPhoto
 					withPhoto++
 				}
 				if n != want {
@@ -85,8 +106,8 @@ func TestPhotoThemes(t *testing.T) {
 					media++
 				}
 			}
-			if media != withPhoto+1 {
-				t.Errorf("ppt/media da %d ta fayl, kutilgan %d", media, withPhoto+1)
+			if media != (withPhoto+1)*perPhoto {
+				t.Errorf("ppt/media da %d ta fayl, kutilgan %d", media, (withPhoto+1)*perPhoto)
 			}
 		})
 	}
@@ -222,40 +243,68 @@ func TestSlideTakesPhoto(t *testing.T) {
 		return out
 	}
 	facts := []Item{{Value: "1", Heading: "a"}, {Value: "2", Heading: "b"}}
-	// Rasmli dizaynda har bir slaydga rasm qo'yiladi; wide — rasm yon panelda
-	// emas, tepadagi bannerda (yotiq rasm so'raladi).
+	// Tayyor rasmli dizaynda rasm faqat matnli, yon tomonida rasm uchun joy
+	// bor slaydlarga qo'yiladi; sxema va diagrammalar to'liq maydonda, rasmsiz.
 	cases := []struct {
-		name       string
-		theme      string
-		s          Slide
-		take, wide bool
+		name  string
+		theme string
+		s     Slide
+		take  bool
 	}{
-		{"bullets", ThemeOcean, Slide{Layout: LayoutBullets, Items: items(4)}, true, false},
-		{"bullets+highlight 3", ThemeOcean, Slide{Layout: LayoutBullets, Items: items(3), Highlight: "h"}, true, false},
-		{"bullets+highlight 4", ThemeOcean, Slide{Layout: LayoutBullets, Items: items(4), Highlight: "h"}, true, true},
-		{"agenda 6", ThemeJournal, Slide{Layout: LayoutAgenda, Items: items(6)}, true, false},
-		{"agenda 7", ThemeJournal, Slide{Layout: LayoutAgenda, Items: items(7)}, true, true},
-		{"cards 4", ThemeNature, Slide{Layout: LayoutCards, Items: items(4)}, true, false},
-		{"cards 5", ThemeNature, Slide{Layout: LayoutCards, Items: items(5)}, true, true},
-		{"definition", ThemeSunset, Slide{Layout: LayoutDefinition, Highlight: "d", Items: items(3)}, true, false},
-		{"process", ThemeSunset, Slide{Layout: LayoutProcess, Items: items(3)}, true, true},
-		{"facts", ThemeSunset, Slide{Layout: LayoutFacts, Items: facts}, true, true},
-		{"comparison", ThemeSunset, Slide{Layout: LayoutComparison, Items: items(2)}, true, true},
-		{"conclusion", ThemeSunset, Slide{Layout: LayoutConclusion, Items: items(3)}, true, true},
-		{"timeline", ThemeJournal, Slide{Layout: LayoutTimeline, Items: items(4)}, true, true},
-		{"panorama bullets", ThemePanorama, Slide{Layout: LayoutBullets, Items: items(3)}, true, true},
-		{"panorama agenda", ThemePanorama, Slide{Layout: LayoutAgenda, Items: items(5)}, true, true},
-		{"old theme", ThemeAcademic, Slide{Layout: LayoutBullets, Items: items(3)}, false, false},
-		{"unknown theme", "mavjud-emas", Slide{Layout: LayoutBullets, Items: items(3)}, false, false},
+		{"bullets", ThemeOcean, Slide{Layout: LayoutBullets, Items: items(4)}, true},
+		{"bullets+highlight 3", ThemeOcean, Slide{Layout: LayoutBullets, Items: items(3), Highlight: "h"}, true},
+		{"bullets+highlight 4", ThemeOcean, Slide{Layout: LayoutBullets, Items: items(4), Highlight: "h"}, false},
+		{"agenda 6", ThemeJournal, Slide{Layout: LayoutAgenda, Items: items(6)}, true},
+		{"agenda 7", ThemeJournal, Slide{Layout: LayoutAgenda, Items: items(7)}, false},
+		{"cards 4", ThemeNature, Slide{Layout: LayoutCards, Items: items(4)}, true},
+		{"cards 5", ThemeNature, Slide{Layout: LayoutCards, Items: items(5)}, false},
+		{"definition", ThemeSunset, Slide{Layout: LayoutDefinition, Highlight: "d", Items: items(3)}, true},
+		{"statement", ThemeSunset, Slide{Layout: LayoutStatement, Highlight: "d", Items: items(3)}, true},
+		{"process", ThemeSunset, Slide{Layout: LayoutProcess, Items: items(3)}, false},
+		{"facts", ThemeSunset, Slide{Layout: LayoutFacts, Items: facts}, false},
+		{"comparison", ThemeSunset, Slide{Layout: LayoutComparison, Items: items(2)}, false},
+		{"conclusion", ThemeSunset, Slide{Layout: LayoutConclusion, Items: items(3)}, false},
+		{"timeline", ThemeJournal, Slide{Layout: LayoutTimeline, Items: items(4)}, false},
+		{"panorama bullets", ThemePanorama, Slide{Layout: LayoutBullets, Items: items(3)}, true},
+		{"panorama process", ThemePanorama, Slide{Layout: LayoutProcess, Items: items(3)}, false},
+		{"old theme", ThemeAcademic, Slide{Layout: LayoutBullets, Items: items(3)}, false},
+		{"unknown theme", "mavjud-emas", Slide{Layout: LayoutBullets, Items: items(3)}, false},
 		// normalizeSlide: ta'rifsiz "definition" -> bullets (yon panelga sig'adi)
-		{"normalized", ThemeOcean, Slide{Layout: LayoutDefinition, Items: items(2)}, true, false},
+		{"normalized", ThemeOcean, Slide{Layout: LayoutDefinition, Items: items(2)}, true},
 	}
 	for _, tc := range cases {
 		if got := SlideTakesPhoto(tc.theme, tc.s); got != tc.take {
 			t.Errorf("%s: SlideTakesPhoto %v, kutilgan %v", tc.name, got, tc.take)
 		}
-		if got := SlidePhotoWide(tc.theme, tc.s); got != tc.wide {
-			t.Errorf("%s: SlidePhotoWide %v, kutilgan %v", tc.name, got, tc.wide)
+	}
+	// Maxsus dizaynda keng maketlarga ham rasm qo'yiladi (tepadagi bannerda).
+	if !DesignFor(ThemeCustom, nil).SlideTakesPhoto(Slide{Layout: LayoutProcess, Items: items(3)}) {
+		t.Error("maxsus dizaynda jarayon slaydiga ham rasm qo'yilishi kerak")
+	}
+}
+
+// TestPhotoShapes — rasm shakllari: yon panel — tik, titul — yotiq, tepadagi
+// bannerli dizaynda — yotiq, maxsus dizaynda — kvadrat.
+func TestPhotoShapes(t *testing.T) {
+	cases := []struct {
+		d            Design
+		slide, cover PhotoShape
+	}{
+		{DesignFor(ThemeOcean, nil), PhotoPortrait, PhotoLandscape},
+		{DesignFor(ThemePanorama, nil), PhotoLandscape, PhotoLandscape},
+		{DesignFor(ThemeCustom, nil), PhotoSquare, PhotoSquare},
+	}
+	for _, c := range cases {
+		if got := c.d.SlideShape(); got != c.slide {
+			t.Errorf("%s: SlideShape %v, kutilgan %v", c.d.t.ID, got, c.slide)
+		}
+		if got := c.d.CoverShape(); got != c.cover {
+			t.Errorf("%s: CoverShape %v, kutilgan %v", c.d.t.ID, got, c.cover)
+		}
+	}
+	for sh, want := range map[PhotoShape][2]int{PhotoPortrait: {1024, 1536}, PhotoLandscape: {1536, 1024}, PhotoSquare: {1024, 1024}, PhotoAuto: {1024, 1536}} {
+		if w, h := sh.Size(); w != want[0] || h != want[1] {
+			t.Errorf("%v.Size() = %dx%d", sh, w, h)
 		}
 	}
 }
@@ -270,27 +319,33 @@ func TestPhotoPrompt(t *testing.T) {
 	}
 }
 
-// TestBannerPhotoSlides — keng maketli slaydda rasm tepadagi bannerda
-// chiziladi: slaydda bitta rasm bor va u slayd kengligida (yon panel emas).
-func TestBannerPhotoSlides(t *testing.T) {
+// TestDiagramSlidesWithoutPhotos — tayyor rasmli dizaynda sxema va diagrammali
+// slaydlarga rasm berilsa ham chizilmaydi (to'liq maydonda, rasmsiz);
+// Panorama'da rasm matnli slaydlarda tepadagi bannerda chiziladi.
+func TestDiagramSlidesWithoutPhotos(t *testing.T) {
 	t.Parallel()
 	g := newTestPPTX(t)
-	for _, id := range []string{ThemeJournal, ThemeNature, ThemeOcean, ThemeSunset, ThemePanorama} {
-		d := SampleDeck(id)
+	for _, info := range ThemesFor(true) {
+		d := SampleDeck(info.ID)
+		pic := SamplePicture(1024, 1536, "334455", "AABBCC")
+		for i := range d.Slides {
+			d.Slides[i].Image = pic // diagrammalarga ham rasm "berilgan"
+		}
 		files := buildAndRead(t, g, d)
-		banners := 0
 		for i, s := range d.Slides {
-			if !SlidePhotoWide(id, s) {
-				continue
-			}
-			banners++
 			slide := string(files["ppt/slides/slide"+itoa(i+2)+".xml"])
-			if !strings.Contains(slide, `<p:pic>`) || !strings.Contains(slide, `<a:off x="0" y="0"/><a:ext cx="`+strconv.FormatInt(emu(slideW), 10)+`"`) {
-				t.Errorf("%s: slayd %d (%s) da slayd kengligidagi banner rasm yo'q", id, i+2, s.Layout)
+			has := strings.Contains(slide, "<p:pic>")
+			if want := SlideTakesPhoto(info.ID, s); has != want {
+				t.Errorf("%s: slayd %d (%s): rasm bor = %v, kutilgan %v", info.ID, i+2, normalizeSlide(s).Layout, has, want)
 			}
 		}
-		if banners == 0 {
-			t.Errorf("%s: namunada banner rasmli slayd yo'q", id)
+	}
+	d := SampleDeck(ThemePanorama)
+	files := buildAndRead(t, g, d)
+	banner := `<a:off x="0" y="0"/><a:ext cx="` + strconv.FormatInt(emu(slideW), 10) + `"`
+	for i, s := range d.Slides {
+		if SlideTakesPhoto(ThemePanorama, s) && !strings.Contains(string(files["ppt/slides/slide"+itoa(i+2)+".xml"]), banner) {
+			t.Errorf("panorama: slayd %d (%s) da slayd kengligidagi banner rasm yo'q", i+2, s.Layout)
 		}
 	}
 }

@@ -36,23 +36,29 @@ func languageKeyboard() *tele.ReplyMarkup {
 	return m
 }
 
-// designKeyboard dizayn tanlash tugmalari (qatorda 2 tadan); custom bo'lsa —
-// birinchi qatorda "✨ Maxsus dizayn" tugmasi.
-func designKeyboard(custom bool) *tele.ReplyMarkup {
+// designKeyboard taqdimot dizayni tugmalari (qatorda 2 tadan): tanlangan
+// rejimdagi (photos — rasmli) dizaynlar; custom bo'lsa — birinchi qatorda
+// "✨ Maxsus dizayn" tugmasi; toggle bo'lsa — oxirida boshqa rejim
+// dizaynlariga o'tish tugmasi (rasm xizmati ulanmagan bo'lsa ko'rsatilmaydi).
+func designKeyboard(custom, photos, toggle bool) *tele.ReplyMarkup {
 	m := &tele.ReplyMarkup{}
 	var rows []tele.Row
 	if custom {
 		rows = append(rows, m.Row(m.Data(customLabel+" — mavzuga mos", cbDesign, generator.ThemeCustom)))
 	}
 	var btns []tele.Btn
-	for i, t := range generator.Themes() {
-		label := fmt.Sprintf("%d. %s %s", i+1, t.Emoji, t.Name)
-		if t.Photos {
-			label += " 📷" // rasmli dizayn tugmada ham ko'rinsin
-		}
-		btns = append(btns, m.Data(label, cbDesign, t.ID))
+	for i, t := range generator.ThemesFor(photos) {
+		btns = append(btns, m.Data(fmt.Sprintf("%d. %s %s", i+1, t.Emoji, t.Name), cbDesign, t.ID))
 	}
-	m.Inline(append(rows, m.Split(2, btns)...)...)
+	rows = append(rows, m.Split(2, btns)...)
+	if toggle {
+		label := "🔁 Rasmli dizaynlar"
+		if photos {
+			label = "🔁 Rasmsiz dizaynlar"
+		}
+		rows = append(rows, m.Row(m.Data(label, cbDesign, designModeToggle)))
+	}
+	m.Inline(rows...)
 	return m
 }
 

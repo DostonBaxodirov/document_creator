@@ -32,21 +32,28 @@ type CustomTariff struct {
 }
 
 // tariffView — tarifning foydalanuvchiga ko'rinishi (belgi va nom —
-// generation'dagi yagona manbadan).
+// generation'dagi yagona manbadan). about — rasmlar bilan tavsif, plain —
+// rasmsiz taqdimot uchun tavsif.
 type tariffView struct {
-	emoji, name, about string
+	emoji, name, about, plain string
 }
 
-// newTariffView tarif ko'rinishini tavsifi bilan yaratadi.
-func newTariffView(tariff, about string) tariffView {
+// newTariffView tarif ko'rinishini tavsiflari bilan yaratadi.
+func newTariffView(tariff, about, plain string) tariffView {
 	emoji, name := generation.TariffLabel(tariff)
-	return tariffView{emoji: emoji, name: name, about: about}
+	return tariffView{emoji: emoji, name: name, about: about, plain: plain}
 }
 
 var tariffViews = map[string]tariffView{
-	config.TariffStandard: newTariffView(config.TariffStandard, "tez va tejamkor — aniq tuzilma, toza dizayn, mavzuga mos rasmlar"),
-	config.TariffOptimal:  newTariffView(config.TariffOptimal, "narx va sifat muvozanati — boyroq va chuqurroq matn, yuqori sifatli rasmlar"),
-	config.TariffPremium:  newTariffView(config.TariffPremium, "maksimal sifat — eng chuqur va puxta matn, HD rasmlar"),
+	config.TariffStandard: newTariffView(config.TariffStandard,
+		"tez va tejamkor — aniq tuzilma, toza dizayn, mavzuga mos rasmlar",
+		"tez va tejamkor — aniq tuzilma, toza dizayn"),
+	config.TariffOptimal: newTariffView(config.TariffOptimal,
+		"narx va sifat muvozanati — boyroq va chuqurroq matn, yuqori sifatli rasmlar",
+		"narx va sifat muvozanati — boyroq va chuqurroq matn"),
+	config.TariffPremium: newTariffView(config.TariffPremium,
+		"maksimal sifat — eng chuqur va puxta matn, HD rasmlar",
+		"maksimal sifat — eng chuqur va puxta matn"),
 }
 
 const (
@@ -91,9 +98,11 @@ func (h *Handler) customPrice(s *storage.Session, tariff string) int {
 // ---------------------------------------------------------------------------
 
 // tariffPrompt tarif tanlash xabari: har bir tarif narxi (slaydlar soni
-// bo'yicha), tavsifi va rasmlar soni.
+// bo'yicha), tavsifi va rasmlar soni. Rasmsiz taqdimotda rasmlar tilga
+// olinmaydi (maxsus dizayn rasmsiz chiziladi).
 func (h *Handler) tariffPrompt(s *storage.Session) string {
 	doc := isDoc(s)
+	photos := doc || s.WithPhotos
 	var b strings.Builder
 	b.WriteString("✨ <b>Maxsus dizayn</b>\n\n")
 	topic := html.EscapeString(textutil.TruncateHard(s.Topic, 120))
@@ -103,9 +112,12 @@ func (h *Handler) tariffPrompt(s *storage.Session) string {
 			"Matnni tarif modeli yozadi; asosiy matn OTM talablariga mos qoladi (Times New Roman 14, interval 1,5).\n\n", topic)
 		fmt.Fprintf(&b, "<b>Tarifni tanlang</b> (%d sahifa):\n", s.Volume)
 	} else {
-		fmt.Fprintf(&b, "«%s» mavzusiga mos <b>noyob dizayn noldan yaratiladi</b>: "+
-			"ranglar palitrasi, shriftlar, titul kompozitsiyasi, bezaklar va mavzuga mos rasmlar. "+
-			"Slaydlar tuzilishi ham mazmunga qarab tanlanadi (vaqt chizig'i, sikl, sxema, SWOT ...).\n\n", topic)
+		parts := "ranglar palitrasi, shriftlar, titul kompozitsiyasi va bezaklar"
+		if photos {
+			parts = "ranglar palitrasi, shriftlar, titul kompozitsiyasi, bezaklar va mavzuga mos rasmlar"
+		}
+		fmt.Fprintf(&b, "«%s» mavzusiga mos <b>noyob dizayn noldan yaratiladi</b>: %s. "+
+			"Slaydlar tuzilishi ham mazmunga qarab tanlanadi (vaqt chizig'i, sikl, sxema, SWOT ...).\n\n", topic, parts)
 		fmt.Fprintf(&b, "<b>Tarifni tanlang</b> (%d ta slayd):\n", s.Volume)
 	}
 	for _, name := range h.customTariffs() {
@@ -114,6 +126,10 @@ func (h *Handler) tariffPrompt(s *storage.Session) string {
 		if h.paymentsOn() {
 			p := h.priceFor(s.WorkType, s.Volume, storage.AIKind(name))
 			fmt.Fprintf(&b, " — %s/%s → <b>%s</b>", formatSum(p.Rate), p.Unit, formatSum(p.Total))
+		}
+		if !photos {
+			fmt.Fprintf(&b, "\n     %s\n", v.plain)
+			continue
 		}
 		// Rasmlar soni generatsiyadagi bilan bir xil hisoblanadi (Word ishda —
 		// rasm xizmati ulanmagan bo'lsa 0).

@@ -65,7 +65,8 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 		plan = picturePlan{svc: tariff.Images, limit: customImageCount(o.Volume, tariff.ImagePercent)}
 	}
 	plan.design = generator.DesignFor(o.Design, spec)
-	photos := plan.design.Photos() && plan.svc != nil && plan.svc.Available()
+	// Maxsus dizayn rasmsiz rejimda rasmsiz chiziladi (tarif narxi o'zgarmaydi).
+	photos := plan.design.Photos() && (!custom || o.Photos) && plan.svc != nil && plan.svc.Available()
 
 	// Prompt tanlangan dizayn tuzilishiga moslanadi: AI dizayn chizadigan
 	// maketlardan tanlaydi, uning imzo maketlarini ishlatadi va matn hajmini
@@ -241,17 +242,21 @@ type picturePlan struct {
 	design generator.Design
 	svc    ImageService
 	// limit > 0 — rasmlar soni chegarasi (titul rasmi bilan; AI maxsus
-	// dizayn): rasmlar slaydlarga teng taqsimlanadi va kvadrat chiziladi.
-	// 0 — rasm sig'adigan barcha slaydlarga (tayyor rasmli dizaynlar).
+	// dizayn): rasmlar slaydlarga teng taqsimlanadi.
+	// 0 — rasm qo'yiladigan barcha slaydlarga (tayyor rasmli dizaynlar:
+	// matnli slaydlar; sxema va diagrammalar rasmsiz).
 	limit int
 }
 
-// coverShape titul rasmi shakli: AI maxsus dizaynda — kvadrat, aks holda yotiq.
-func (p picturePlan) coverShape() images.Shape {
-	if p.limit > 0 {
+// ImageShape generator rasm shaklini rasm xizmati shakliga aylantiradi.
+func ImageShape(s generator.PhotoShape) images.Shape {
+	switch s {
+	case generator.PhotoLandscape:
+		return images.Landscape
+	case generator.PhotoSquare:
 		return images.Square
 	}
-	return images.Landscape
+	return images.Portrait
 }
 
 // customPhotoTargets AI maxsus dizaynda rasm qo'yiladigan slaydlar:
@@ -278,9 +283,9 @@ func customPhotoTargets(design generator.Design, pres *ai.Presentation, deck *ge
 
 // addPictures AI yozgan rasm tavsiflari bo'yicha rasmlarni chizdiradi va
 // taqdimotga joylaydi: titul (va yakuniy) slayd uchun bitta rasm va
-// mazmunli slaydlar uchun rasmlar. Tayyor rasmli dizaynda — rasm sig'adigan
-// barcha slaydlarga (yon panel uchun tik, banner uchun yotiq rasm); AI maxsus
-// dizaynda — plan.limit ta kvadrat rasm, slaydlarga teng taqsimlangan.
+// mazmunli slaydlar uchun rasmlar. Tayyor rasmli dizaynda — rasm qo'yiladigan
+// barcha (matnli) slaydlarga, dizayn shaklida; AI maxsus dizaynda —
+// plan.limit ta kvadrat rasm, slaydlarga teng taqsimlangan.
 // Chizilmagan rasm o'rnida slayd rasmsiz (titulda — bezakli fon bilan) chiqadi.
 //
 // Matn yozilgandan keyin chaqiriladi — generator OnOutline ni chaqirmagan
@@ -288,28 +293,24 @@ func customPhotoTargets(design generator.Design, pres *ai.Presentation, deck *ge
 // chiziladi: planOutlinePictures).
 func addPictures(ctx context.Context, progress Progress, log *zap.Logger, pres *ai.Presentation, deck *generator.Deck, plan picturePlan) picturesInfo {
 	design := plan.design
-	p := &slidePictures{}
+	p := &slidePictures{design: design}
+	slideShape := ImageShape(design.SlideShape())
 
 	cover := pres.Image
 	for i := 0; cover == "" && i < len(pres.Slides); i++ {
 		cover = pres.Slides[i].Image
 	}
 	if cover != "" {
-		p.add(design, cover, plan.coverShape(), -1)
+		p.add(design, cover, ImageShape(design.CoverShape()), -1)
 	}
 	if plan.limit > 0 {
 		for _, i := range customPhotoTargets(design, pres, deck, plan.limit-len(p.reqs)) {
-			p.add(design, pres.Slides[i].Image, images.Square, i)
+			p.add(design, pres.Slides[i].Image, slideShape, i)
 		}
 	} else {
 		for i, sl := range pres.Slides {
-			if sl.Image == "" || i >= len(deck.Slides) {
+			if sl.Image == "" || i >= len(deck.Slides) || !design.SlideTakesPhoto(deck.Slides[i]) {
 				continue
-			}
-			// Tepadagi banner uchun — yotiq rasm, yon panel uchun — tik rasm.
-			slideShape := images.Portrait
-			if design.PhotoWide(deck.Slides[i]) {
-				slideShape = images.Landscape
 			}
 			p.add(design, sl.Image, slideShape, i)
 		}
@@ -325,6 +326,7 @@ func addPictures(ctx context.Context, progress Progress, log *zap.Logger, pres *
 // slidePictures — taqdimotga chiziladigan rasmlar: so'rovlar, ular
 // qo'yiladigan joylar va natijalar.
 type slidePictures struct {
+	design  generator.Design
 	reqs    []images.Request
 	targets []int           // reqs tartibida: -1 — titul rasmi, aks holda slayd indeksi
 	results []images.Result // reqs tartibida; chizilmagan rasm o'rnida Data nil
@@ -343,20 +345,21 @@ func (p *slidePictures) add(design generator.Design, desc string, shape images.S
 
 // planOutlinePictures katta taqdimot rejasidagi rasm tavsiflaridan rasm
 // so'rovlarini tuzadi (target — reja slaydi indeksi): titul rasmi va tayyor
-// rasmli dizaynda — tavsifi bor barcha reja slaydlari (shakli maket
-// bo'yicha), AI maxsus dizaynda — plan.limit ta kvadrat rasm, slaydlarga
-// teng taqsimlangan. Slaydlar matni hali yozilmagan — rasm shakli va
-// rasmli slaydlar faqat maketga qarab tanlanadi.
+// rasmli dizaynda — tavsifi bor, rasm qo'yiladigan (matnli) maketdagi reja
+// slaydlari, AI maxsus dizaynda — plan.limit ta kvadrat rasm, slaydlarga
+// teng taqsimlangan. Slaydlar matni hali yozilmagan — rasmli slaydlar faqat
+// maketga qarab tanlanadi (yakuniy slayd mos kelmasa, rasm place da tashlanadi).
 func planOutlinePictures(op ai.OutlinePlan, plan picturePlan) *slidePictures {
 	design := plan.design
-	p := &slidePictures{}
+	p := &slidePictures{design: design}
+	slideShape := ImageShape(design.SlideShape())
 
 	cover := op.CoverImage
 	for i := 0; cover == "" && i < len(op.Slides); i++ {
 		cover = op.Slides[i].Image
 	}
 	if cover != "" {
-		p.add(design, cover, plan.coverShape(), -1)
+		p.add(design, cover, ImageShape(design.CoverShape()), -1)
 	}
 	if plan.limit > 0 {
 		var (
@@ -370,17 +373,12 @@ func planOutlinePictures(op ai.OutlinePlan, plan picturePlan) *slidePictures {
 			}
 		}
 		for _, k := range design.PhotoSlidesByLayout(layouts, plan.limit-len(p.reqs)) {
-			p.add(design, op.Slides[index[k]].Image, images.Square, index[k])
+			p.add(design, op.Slides[index[k]].Image, slideShape, index[k])
 		}
 	} else {
 		for i, sl := range op.Slides {
-			if sl.Image == "" {
+			if sl.Image == "" || !design.LayoutTakesPhoto(sl.Layout) {
 				continue
-			}
-			// Tepadagi banner uchun — yotiq rasm, yon panel uchun — tik rasm.
-			slideShape := images.Portrait
-			if design.PhotoWideLayout(sl.Layout) {
-				slideShape = images.Landscape
 			}
 			p.add(design, sl.Image, slideShape, i)
 		}
@@ -451,6 +449,8 @@ func (p *slidePictures) placeByPlan(log *zap.Logger, pres *ai.Presentation, deck
 
 // place chizilgan rasmlarni taqdimotga joylaydi: slide target ni
 // deck.Slides indeksiga aylantiradi (false — slayd yo'q, rasm tashlanadi).
+// Yozilgan slayd rasm qo'yilmaydigan maketga o'tgan bo'lsa (reja bilan farq
+// qilsa), rasm ham tashlanadi — izohdagi rasmlar soni aniq qoladi.
 // Chizilmagan rasm o'rnida slayd rasmsiz (titulda — bezakli fon bilan) chiqadi.
 func (p *slidePictures) place(log *zap.Logger, deck *generator.Deck, slide func(target int) (int, bool)) picturesInfo {
 	info := picturesInfo{requested: len(p.reqs)}
@@ -461,7 +461,7 @@ func (p *slidePictures) place(log *zap.Logger, deck *generator.Deck, slide func(
 		i := -1
 		if p.targets[k] >= 0 {
 			var ok bool
-			if i, ok = slide(p.targets[k]); !ok {
+			if i, ok = slide(p.targets[k]); !ok || !p.design.SlideTakesPhoto(deck.Slides[i]) {
 				continue
 			}
 		}

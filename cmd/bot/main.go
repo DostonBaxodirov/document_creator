@@ -160,8 +160,9 @@ func run() error {
 		MaxConcurrentJobs: cfg.Generator.MaxConcurrentJobs,
 		JobTimeout:        cfg.Generator.JobTimeout,
 		// Dizaynlar ko'rinishi rasmi shablon yonida turadi (go run ./cmd/preview bilan yangilanadi).
-		DesignPreview:    filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "designs.png"),
-		DocDesignPreview: filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "doc_designs.png"),
+		DesignPreview:       filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "designs.png"),
+		DesignPreviewPhotos: filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "designs_photos.png"),
+		DocDesignPreview:    filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "doc_designs.png"),
 		// Rezyume dizaynlari namunalari: templates/resume/<dizayn ID>.png (scripts/resume_preview.py).
 		ResumePreviewDir: filepath.Join(filepath.Dir(cfg.Generator.TemplatePath), "resume"),
 		Images:           imageService,

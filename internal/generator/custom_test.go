@@ -256,28 +256,25 @@ func typicalSlides() []Slide {
 	}
 }
 
-// TestPhotoWideLayout — maket bo'yicha taxmin odatiy slaydlarda PhotoWide
-// bilan bir xil (yon panelli, banner rasmli va maxsus dizaynlarda).
-func TestPhotoWideLayout(t *testing.T) {
+// TestLayoutTakesPhoto — maket bo'yicha taxmin odatiy slaydlarda
+// SlideTakesPhoto bilan bir xil (rasmli, rasmsiz va maxsus dizaynlarda).
+func TestLayoutTakesPhoto(t *testing.T) {
 	designs := map[string]Design{"maxsus": DesignFor(ThemeCustom, nil)}
 	for _, th := range Themes() {
 		designs[th.ID] = DesignFor(th.ID, nil)
 	}
 	for name, d := range designs {
 		for _, s := range typicalSlides() {
-			if got, want := d.PhotoWideLayout(s.Layout), d.PhotoWide(s); got != want {
-				t.Errorf("%s, %s: PhotoWideLayout %v, PhotoWide %v", name, s.Layout, got, want)
+			if got, want := d.LayoutTakesPhoto(s.Layout), d.SlideTakesPhoto(s); got != want {
+				t.Errorf("%s, %s: LayoutTakesPhoto %v, SlideTakesPhoto %v", name, s.Layout, got, want)
 			}
 		}
 	}
-	if !DesignFor(ThemePanorama, nil).PhotoWideLayout(LayoutBullets) {
-		t.Error("banner rasmli dizaynda rasm doim yotiq bo'lishi kerak")
+	if DesignFor(ThemeOcean, nil).LayoutTakesPhoto(LayoutProcess) || !DesignFor(ThemeOcean, nil).LayoutTakesPhoto(LayoutAgenda) {
+		t.Error("rasmli dizaynda reja — rasm bilan, jarayon — rasmsiz bo'lishi kerak")
 	}
-	if DesignFor(ThemeOcean, nil).PhotoWideLayout(LayoutAgenda) || !DesignFor(ThemeOcean, nil).PhotoWideLayout(LayoutProcess) {
-		t.Error("yon panelli dizaynda reja — tik, jarayon — yotiq rasm bilan bo'lishi kerak")
-	}
-	if DesignFor(ThemeAcademic, nil).PhotoWideLayout(LayoutProcess) {
-		t.Error("rasmsiz dizaynda PhotoWideLayout false bo'lishi kerak")
+	if DesignFor(ThemeAcademic, nil).LayoutTakesPhoto(LayoutBullets) {
+		t.Error("rasmsiz dizaynda LayoutTakesPhoto false bo'lishi kerak")
 	}
 }
 

@@ -40,7 +40,13 @@ func (h *Handler) guideText() string {
 	b.WriteString("<b>2. Buyurtma berish tartibi</b>\n")
 	b.WriteString("1️⃣ /start → ish turini va tilini tanlang\n")
 	b.WriteString("2️⃣ Mavzuni yozing va hajmni (slaydlar yoki sahifalar soni) kiriting\n")
-	fmt.Fprintf(&b, "3️⃣ Dizayn: taqdimotga %d ta, mustaqil ish va referatga %d ta tayyor dizayn", len(generator.Themes()), len(generator.DocThemes()))
+	if h.photosOn() {
+		fmt.Fprintf(&b, "3️⃣ Dizayn: taqdimot avval 🖼 rasmli (%d ta dizayn) yoki 📝 rasmsiz (%d ta dizayn) tanlanadi; mustaqil ish va referatga %d ta tayyor dizayn",
+			len(generator.ThemesFor(true)), len(generator.ThemesFor(false)), len(generator.DocThemes()))
+	} else {
+		fmt.Fprintf(&b, "3️⃣ Dizayn: taqdimotga %d ta, mustaqil ish va referatga %d ta tayyor dizayn",
+			len(generator.ThemesFor(false)), len(generator.DocThemes()))
+	}
 	if h.customOn() {
 		b.WriteString(" yoki <b>" + customLabel + "</b>")
 	}
@@ -60,8 +66,12 @@ func (h *Handler) guideText() string {
 
 	if h.paymentsOn() {
 		section("Narxlar")
-		fmt.Fprintf(&b, "📊 Tayyor dizayndagi taqdimot: har bir slayd — %s (📷 rasmli dizaynda — %s)\n",
-			formatSum(h.rate(ai.WorkPresentation, storage.KindPlain)), formatSum(h.rate(ai.WorkPresentation, storage.KindPhoto)))
+		if h.photosOn() {
+			fmt.Fprintf(&b, "📊 Tayyor dizayndagi taqdimot: har bir slayd — %s (🖼 rasmli taqdimotda — %s)\n",
+				formatSum(h.rate(ai.WorkPresentation, storage.KindPlain)), formatSum(h.rate(ai.WorkPresentation, storage.KindPhoto)))
+		} else {
+			fmt.Fprintf(&b, "📊 Tayyor dizayndagi taqdimot: har bir slayd — %s\n", formatSum(h.rate(ai.WorkPresentation, storage.KindPlain)))
+		}
 		fmt.Fprintf(&b, "📚 Mustaqil ish va referat: har bir sahifa — %s\n", formatSum(h.rate(ai.WorkIndependent, storage.KindPlain)))
 		fmt.Fprintf(&b, "🛠 Amaliy topshiriq: %s\n", formatSum(h.rate(ai.WorkPractical, storage.KindPlain)))
 		fmt.Fprintf(&b, "📄 Rezyume (istalgan dizaynda, ✨ maxsus dizayn ham): %s\n", formatSum(h.rate(ai.WorkResume, storage.KindPlain)))

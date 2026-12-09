@@ -296,15 +296,7 @@ func (c *canvas) add(r rect, s shape) {
 	fmt.Fprintf(b, `><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm>`,
 		emu(r.X), emu(r.Y), max(emu(r.W), 1), max(emu(r.H), 1))
 
-	fmt.Fprintf(b, `<a:prstGeom prst="%s"><a:avLst>`, geom)
-	for i, v := range s.adj {
-		n := "adj"
-		if len(s.adj) > 1 {
-			n = fmt.Sprintf("adj%d", i+1)
-		}
-		fmt.Fprintf(b, `<a:gd name="%s" fmla="val %d"/>`, n, v)
-	}
-	b.WriteString(`</a:avLst></a:prstGeom>`)
+	writeGeom(b, geom, s.adj)
 
 	s.fill.write(b)
 
@@ -342,11 +334,41 @@ func (c *canvas) add(r rect, s shape) {
 	b.WriteString(`</p:sp>`)
 }
 
+// writeGeom shaklning tayyor geometriyasini (prstGeom) va uning
+// parametrlarini yozadi.
+func writeGeom(b *strings.Builder, geom string, adj []int) {
+	fmt.Fprintf(b, `<a:prstGeom prst="%s"><a:avLst>`, geom)
+	for i, v := range adj {
+		n := "adj"
+		if len(adj) > 1 {
+			n = fmt.Sprintf("adj%d", i+1)
+		}
+		fmt.Fprintf(b, `<a:gd name="%s" fmla="val %d"/>`, n, v)
+	}
+	b.WriteString(`</a:avLst></a:prstGeom>`)
+}
+
+// writeXfrm shakl joylashuvini (burilish bilan) yozadi.
+func writeXfrm(b *strings.Builder, r rect, rot float64) {
+	b.WriteString(`<a:xfrm`)
+	if rot != 0 {
+		fmt.Fprintf(b, ` rot="%d"`, int(math.Round(rot*60000)))
+	}
+	fmt.Fprintf(b, `><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm>`,
+		emu(r.X), emu(r.Y), max(emu(r.W), 1), max(emu(r.H), 1))
+}
+
 // picFrame — rasm ramkasi.
 type picFrame struct {
 	radius float64 // burchak radiusi, dyuym (0 — to'g'ri burchak)
 	line   *stroke
 	shadow *shadow
+	// rot — rasm o'z markazi atrofida burilishi, gradus (soat mili bo'yicha).
+	rot float64
+	// crop — rasmning ko'rinadigan qismi (srcRect: chap, yuqori, o'ng, past —
+	// 1/100000 ulushlarda); nil bo'lsa rasm maydonga "cover" usulida qirqiladi.
+	// Bitta rasmni bo'laklarga (tilimlarga) bo'lib chizish uchun (sliceCrops).
+	crop *[4]int
 }
 
 // picRelID rasm uchun slayd ichidagi bog'lanish identifikatorini qaytaradi
@@ -374,16 +396,19 @@ func (c *canvas) pic(r rect, p *Picture, f picFrame) {
 
 	fmt.Fprintf(b, `<p:pic><p:nvPicPr><p:cNvPr id="%d" name="Picture %d"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>`, id, id)
 	fmt.Fprintf(b, `<p:blipFill><a:blip r:embed="%s"/>`, rid)
-	if l, t, rr, bb := coverCrop(p.W, p.H, r); l+t+rr+bb > 0 {
+	l, t, rr, bb := coverCrop(p.W, p.H, r)
+	if f.crop != nil {
+		l, t, rr, bb = f.crop[0], f.crop[1], f.crop[2], f.crop[3]
+	}
+	if l != 0 || t != 0 || rr != 0 || bb != 0 {
 		fmt.Fprintf(b, `<a:srcRect l="%d" t="%d" r="%d" b="%d"/>`, l, t, rr, bb)
 	}
 	b.WriteString(`<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>`)
-	fmt.Fprintf(b, `<a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm>`,
-		emu(r.X), emu(r.Y), max(emu(r.W), 1), max(emu(r.H), 1))
+	writeXfrm(b, r, f.rot)
 	if f.radius > 0 {
-		fmt.Fprintf(b, `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val %d"/></a:avLst></a:prstGeom>`, roundAdj(r, f.radius)[0])
+		writeGeom(b, "roundRect", roundAdj(r, f.radius))
 	} else {
-		b.WriteString(`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>`)
+		writeGeom(b, "rect", nil)
 	}
 	if l := f.line; l != nil {
 		fmt.Fprintf(b, `<a:ln w="%d">`, int(math.Round(l.width*12700)))

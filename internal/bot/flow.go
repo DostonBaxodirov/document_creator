@@ -182,6 +182,8 @@ func (h *Handler) onText(c tele.Context) error {
 		return c.Send(msgPressButton, h.workTypeKeyboard())
 	case StateLanguage:
 		return c.Send(msgPressButton, languageKeyboard())
+	case StatePhotos:
+		return c.Send(msgPhotosHint, h.photosKeyboard(s))
 	case StateDesign:
 		return c.Send(msgDesignHint, h.designKeyboardFor(s))
 	case StateTariff:
@@ -222,12 +224,22 @@ func (h *Handler) onText(c tele.Context) error {
 	}
 
 	next := st.nextState(s)
+	if next == StatePhotos && !h.photosOn() {
+		// Rasm xizmati ulanmagan — rasmli dizaynlar taklif qilinmaydi.
+		s.WithPhotos = false
+		next = StateDesign
+	}
 	s.State = string(next)
 	if err := h.sessions.Save(ctx, s); err != nil {
 		return err
 	}
 
 	switch next {
+	case StatePhotos:
+		if err := c.Send(fmt.Sprintf("👌 Slaydlar soni: <b>%d</b>", s.Volume), removeKeyboard()); err != nil {
+			return err
+		}
+		return h.askPhotos(c, s)
 	case StateConfirm:
 		if err := c.Send("👌 Ma'lumotlar qabul qilindi.", removeKeyboard()); err != nil {
 			return err
@@ -341,8 +353,17 @@ func (h *Handler) onDesign(c tele.Context) error {
 	if err != nil {
 		return err
 	}
-	if State(s.State) != StateDesign {
+	switch State(s.State) {
+	case StateDesign:
+	case StatePhotos:
+		// Rejim savolidan oldingi eski dizayn tugmasi — avval rejim so'raladi.
+		_ = c.Respond(&tele.CallbackResponse{Text: msgStaleButton})
+		return h.askPhotos(c, s)
+	default:
 		return c.Respond(&tele.CallbackResponse{Text: msgStaleButton})
+	}
+	if c.Data() == designModeToggle && !isDoc(s) && !isResume(s) {
+		return h.onDesignMode(ctx, c, s)
 	}
 	d, ok := resolveDesign(s, c.Data())
 	if !ok {
@@ -583,12 +604,20 @@ func orderDetails(s *storage.Session, maxRequirements int) string {
 	} else if !isDoc(s) {
 		if t, ok := generator.FindTheme(s.Design); ok {
 			format += "\n🎨 <b>Dizayn:</b> " + t.Emoji + " " + e(t.Name)
-			if t.Photos {
-				format += " 📷 (rasmlar bilan)"
-			}
 		}
 	}
 	if ai.WorkType(s.WorkType) == ai.WorkPresentation {
+		// Tayyor dizaynda rasmlar dizaynning o'ziga bog'liq, maxsus dizaynda —
+		// tanlangan rejimga.
+		withPhotos := s.WithPhotos
+		if t, ok := generator.FindTheme(s.Design); ok {
+			withPhotos = t.Photos
+		}
+		photos := "❌ yo'q (oddiy)"
+		if withPhotos {
+			photos = "✅ bor — mavzuni yorituvchi rasmlar"
+		}
+		format += "\n🖼 <b>Rasmlar:</b> " + photos
 		refs := "❌ kerak emas"
 		if s.WithReferences {
 			refs = "✅ kerak"

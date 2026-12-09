@@ -8,7 +8,7 @@ package generator
 // orqali har bir dizaynda boshqacha ko'rinadi; ayrim dizaynlar o'z maketiga
 // ham ega (theme.layouts). Har bir dizaynning "imzo" maketlari (signature)
 // AI promptiga uzatiladi — taqdimot tuzilishi dizaynga mos chiqadi.
-// Rasmli dizaynlar — themes_photo.go, tuzilishi boshqacha dizaynlar —
+// Rasmli dizaynlar — themes_photo*.go, tuzilishi boshqacha dizaynlar —
 // themes_extra.go da.
 
 import (
@@ -97,10 +97,13 @@ type theme struct {
 	photoStyle string   // AI rasm promptiga qo'shiladigan uslub (inglizcha)
 	photoLeft  bool     // mazmunli slaydda rasm chap tomonda (aks holda o'ngda)
 	photoFrame picFrame // mazmunli slayddagi rasm ramkasi
-	// photoBanner — rasm mazmunli slayd tepasida keng banner (yotiq rasm);
-	// banner mazmun kengligini kamaytirmaydi, shuning uchun deyarli barcha
-	// maketlarga rasm qo'yiladi.
+	// photoBanner — rasm mazmunli slayd tepasida keng banner (yotiq rasm).
 	photoBanner bool
+	// photoShape, coverShape — mazmunli slayd va titul rasmi shakli
+	// (PhotoAuto — Design.SlideShape va Design.CoverShape standartlari).
+	photoShape, coverShape PhotoShape
+	// fx — rasmlarga qo'llanadigan effektlar (photofx.go); nil — yo'q.
+	fx *photoFX
 
 	// custom — AI maxsus dizayni uchun variantlar (custom.go); tayyor
 	// dizaynlarda nil.
@@ -119,12 +122,16 @@ type slideInfo struct {
 	num, total  int
 	topic       string // qisqartirilgan mavzu
 	university  string // qisqartirilgan universitet nomi
-	// photo — slayd rasmi (rasmli dizaynlarda); chrome uni chizadi va matn
-	// uchun qolgan maydonni qaytaradi.
+	// photo — slayd rasmi (rasmli dizaynlarda, faqat rasm qo'yiladigan
+	// slaydlarda — theme.slidePhoto); chrome uni chizadi va matn uchun qolgan
+	// maydonni qaytaradi.
 	photo *Picture
-	// banner — rasm yon panelda emas, slayd tepasida sarlavha orqasida keng
-	// banner bo'lib chiziladi (keng maketlar uchun, photoHeader).
+	// banner — rasm yon panelda emas, slayd tepasida keng banner bo'lib
+	// chiziladi: tepadagi bannerli dizaynda (Panorama) va AI maxsus dizaynning
+	// keng maketlarida (photoHeader).
 	banner bool
+	// backdrop — rasmning xira fon nusxasi (theme.fx.backdrop bo'lsa).
+	backdrop *Picture
 }
 
 // Mavzu identifikatorlari.
@@ -149,6 +156,19 @@ const (
 	ThemeBlueprint = "chizma"
 	ThemePastel    = "pastel"
 	ThemePanorama  = "panorama" // rasmli
+
+	// Rasmli dizaynlar: themes_photo_print.go, themes_photo_shape.go,
+	// themes_photo_fx.go.
+	ThemeGallery  = "galereya"
+	ThemeCinema   = "kino"
+	ThemeArch     = "ravoq"
+	ThemeCollage  = "kollaj"
+	ThemeGold     = "oltin"
+	ThemeDuet     = "duet"
+	ThemeGlass    = "shisha"
+	ThemeAlbum    = "albom"
+	ThemeDiagonal = "diagonal"
+	ThemeSlices   = "tilim"
 )
 
 // DefaultTheme — foydalanuvchi tanlamagan bo'lsa ishlatiladigan mavzu.
@@ -159,6 +179,8 @@ var themes = []*theme{
 	journalTheme, natureTheme, oceanTheme, sunsetTheme,
 	strategyTheme, retroTheme, typoTheme, bentoTheme,
 	boardTheme, blueprintTheme, pastelTheme, panoramaTheme,
+	galleryTheme, cinemaTheme, archTheme, collageTheme, goldTheme,
+	duetTheme, glassTheme, albumTheme, diagonalTheme, slicesTheme,
 }
 
 // Structure — dizayn tuzilishi: AI promptini tanlangan dizaynga moslash uchun.
@@ -173,6 +195,19 @@ func Themes() []ThemeInfo {
 	out := make([]ThemeInfo, len(themes))
 	for i, t := range themes {
 		out[i] = t.ThemeInfo
+	}
+	return out
+}
+
+// ThemesFor taqdimot rejimidagi mavzular ro'yxatini (registr tartibida)
+// qaytaradi: photos true bo'lsa — rasmli dizaynlar, aks holda — rasmsizlari.
+// Bot dizaynlar galereyasi va tugmalarini shu ro'yxat bo'yicha raqamlaydi.
+func ThemesFor(photos bool) []ThemeInfo {
+	var out []ThemeInfo
+	for _, t := range themes {
+		if t.photos == photos {
+			out = append(out, t.ThemeInfo)
+		}
 	}
 	return out
 }

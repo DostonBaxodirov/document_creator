@@ -52,6 +52,7 @@ import (
 	"go.uber.org/zap"
 
 	"telegram-presentation-bot/internal/config"
+	"telegram-presentation-bot/internal/generation"
 	"telegram-presentation-bot/internal/generator"
 	"telegram-presentation-bot/internal/images"
 	"telegram-presentation-bot/internal/lang"
@@ -67,6 +68,7 @@ func main() {
 	docs := flag.Bool("docs", false, "Word dizaynlari namunalari (.docx): tayyor dizaynlar va maxsus dizayn namunalari")
 	cvs := flag.Bool("cv", false, "rezyume dizaynlari va obyektivka namunalari (.docx)")
 	accents := flag.Bool("accents", false, `mavzularning aksent ranglarini JSON ko'rinishida chiqarish: {"mavzu": "#RRGGBB"}`)
+	mode := flag.String("mode", "all", "taqdimot rejimi: all — barcha dizaynlar, plain — rasmsizlar, photos — rasmlilar (maxsus dizayn namunalarisiz)")
 	flag.Parse()
 
 	if *accents {
@@ -90,13 +92,17 @@ func main() {
 		}
 		return
 	}
-	if err := run(*tpl, *out, *only, *photos, *language, *refs); err != nil {
+	if *mode != "all" && *mode != "plain" && *mode != "photos" {
+		fmt.Fprintln(os.Stderr, "preview: -mode noto'g'ri:", *mode, "(all, plain yoki photos)")
+		os.Exit(2)
+	}
+	if err := run(*tpl, *out, *only, *mode, *photos, *language, *refs); err != nil {
 		fmt.Fprintln(os.Stderr, "preview:", err)
 		os.Exit(1)
 	}
 }
 
-func run(tpl, out, only string, photos bool, language string, refs bool) error {
+func run(tpl, out, only, mode string, photos bool, language string, refs bool) error {
 	ctx := context.Background()
 	if language != "" {
 		if _, ok := lang.Find(language); !ok {
@@ -127,7 +133,7 @@ func run(tpl, out, only string, photos bool, language string, refs bool) error {
 	}
 
 	// AI maxsus dizayni: namunaviy spetsifikatsiyalar (-theme custom).
-	if only == generator.ThemeCustom || only == "" && svc == nil {
+	if only == generator.ThemeCustom || only == "" && svc == nil && mode == "all" {
 		for i, spec := range generator.SampleCustomSpecs() {
 			deck := generator.SampleCustomDeck(spec)
 			name := fmt.Sprintf("namuna-custom-%d", i+1)
@@ -150,7 +156,11 @@ func run(tpl, out, only string, photos bool, language string, refs bool) error {
 		}
 	}
 
-	for _, t := range generator.Themes() {
+	themes := generator.Themes()
+	if mode != "all" {
+		themes = generator.ThemesFor(mode == "photos")
+	}
+	for _, t := range themes {
 		if only != "" && t.ID != only || svc != nil && !t.Photos {
 			continue
 		}
@@ -192,22 +202,18 @@ const refsSuffix = "-refs"
 const photoSuffix = "-ai"
 
 // addPhotos namunaviy rasmlarni haqiqiy AI rasmlar bilan almashtiradi
-// (bot bilan bir xil: titul uchun yotiq, yon panel uchun tik, tepadagi
-// banner uchun yotiq rasm). provider — rasmni chizgan provayder nomi
+// (bot bilan bir xil: rasm qo'yiladigan slaydlar va shakllar dizayndan). provider — rasmni chizgan provayder nomi
 // ("-" — birorta ham rasm chizilmadi).
 func addPhotos(ctx context.Context, svc *images.Service, d *generator.Deck) (placed, total int, provider string) {
 	cover, descs := generator.SamplePhotoPrompts(d.Theme)
-	reqs := []images.Request{{Prompt: generator.PhotoPrompt(d.Theme, cover), Shape: images.Landscape}}
+	design := generator.DesignFor(d.Theme, d.Custom)
+	reqs := []images.Request{{Prompt: design.PhotoPrompt(cover), Shape: generation.ImageShape(design.CoverShape())}}
 	targets := []int{-1}
 	d.CoverImage = nil
 	for i := range d.Slides {
 		d.Slides[i].Image = nil
-		if i < len(descs) && generator.SlideTakesPhoto(d.Theme, d.Slides[i]) {
-			slideShape := images.Portrait
-			if generator.SlidePhotoWide(d.Theme, d.Slides[i]) {
-				slideShape = images.Landscape
-			}
-			reqs = append(reqs, images.Request{Prompt: generator.PhotoPrompt(d.Theme, descs[i]), Shape: slideShape})
+		if i < len(descs) && design.SlideTakesPhoto(d.Slides[i]) {
+			reqs = append(reqs, images.Request{Prompt: design.PhotoPrompt(descs[i]), Shape: generation.ImageShape(design.SlideShape())})
 			targets = append(targets, i)
 		}
 	}

@@ -79,6 +79,12 @@ type Session struct {
 	// ma'lumotlarni qayta kiritmasdan boshqa dizaynda olishi mumkin. Ustun
 	// 00005 migratsiyasida qo'shilgan.
 	Form string `gorm:"type:text"`
+
+	// WithPhotos — taqdimot rejimi: foydalanuvchi rasmli taqdimot tanlagani
+	// (dizaynlar galereyasi shu rejim bo'yicha filtrlanadi; maxsus dizaynda
+	// rasmlar faqat shu rejimda chiziladi). Har bir yangi buyurtmada
+	// tozalanadi. Ustun 00008 migratsiyasida qo'shilgan.
+	WithPhotos bool `gorm:"not null;default:false"`
 }
 
 // SessionRepository sessiyalarni PostgreSQL da saqlaydi.
