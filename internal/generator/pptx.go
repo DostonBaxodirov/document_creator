@@ -111,6 +111,10 @@ type Deck struct {
 	// "Foydalanilgan adabiyotlar" slaydi chiziladi (ko'pi bilan
 	// maxReferenceItems ta yozuv).
 	References []string
+
+	// backdrops — Shisha kabi dizaynlarda rasmlarning xira fon nusxalari
+	// (manba rasm -> nusxa); Build ichida applyThemeFX to'ldiradi.
+	backdrops map[*Picture]*Picture
 }
 
 // labels taqdimot tiliga mos qotirilgan yozuvlar ("Bajardi", "Rahmat" ...).
@@ -165,7 +169,12 @@ func (g *PPTX) Build(ctx context.Context, deck Deck) (string, error) {
 
 	started := time.Now()
 	t := deckTheme(&deck)
-	limitPictures(&deck, maxMediaBytes)
+	applyThemeFX(t, &deck)
+	limit := maxMediaBytes
+	if deck.backdrops != nil {
+		limit -= backdropReserve
+	}
+	limitPictures(&deck, limit)
 	slides := renderDeck(t, &deck)
 
 	files, newNames := g.assemble(t, &deck, slides)
@@ -224,8 +233,9 @@ func renderDeck(t *theme, d *Deck) []slidePart {
 			title: s.Title, lead: s.Lead,
 			num: i + 2, total: total,
 			topic: topic, university: uni,
-			photo:  photo,
-			banner: banner,
+			photo:    photo,
+			banner:   banner,
+			backdrop: d.backdrops[photo],
 		})
 		renderContent(t, c, body, &s)
 		out = append(out, done(c))

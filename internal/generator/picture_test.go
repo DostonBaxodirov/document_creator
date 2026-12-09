@@ -3,6 +3,7 @@ package generator
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,7 +15,9 @@ var (
 )
 
 // checkPictures slayddagi har bir <p:pic> uchun .rels da rasm bog'lanishi va
-// ppt/media/ ichida fayl borligini tekshiradi; slayddagi rasmlar sonini qaytaradi.
+// ppt/media/ ichida fayl borligini tekshiradi; slayddagi turli rasm
+// fayllari sonini va ularning nomlarini qaytaradi (bitta rasm slaydda bir
+// necha marta chizilishi mumkin — masalan, tilimlarga bo'lingan rasm).
 func checkPictures(t *testing.T, files map[string][]byte, slide string) (pics int, media []string) {
 	t.Helper()
 	x := string(files[slide])
@@ -26,18 +29,21 @@ func checkPictures(t *testing.T, files map[string][]byte, slide string) (pics in
 			t.Errorf("%s: ppt/media/%s topilmadi", slide, m[2])
 		}
 	}
+	embedded := map[string]bool{}
 	for _, m := range picEmbedRe.FindAllStringSubmatch(x, -1) {
 		target, ok := relTargets[m[1]]
 		if !ok {
 			t.Errorf("%s: %s uchun rasm bog'lanishi yo'q", slide, m[1])
 		}
-		media = append(media, target)
-		pics++
+		if !embedded[m[1]] {
+			embedded[m[1]] = true
+			media = append(media, target)
+		}
 	}
-	if len(relTargets) != pics {
-		t.Errorf("%s: %d ta rasm bog'lanishi, %d ta <p:pic>", slide, len(relTargets), pics)
+	if len(relTargets) != len(embedded) {
+		t.Errorf("%s: %d ta rasm bog'lanishi, %d ta turli rasm", slide, len(relTargets), len(embedded))
 	}
-	return pics, media
+	return len(embedded), media
 }
 
 func TestPhotoThemes(t *testing.T) {
@@ -56,12 +62,27 @@ func TestPhotoThemes(t *testing.T) {
 			if !regexp.MustCompile(`<Default Extension="jpeg" ContentType="image/jpeg"/>`).Match(files[contentTypesPath]) {
 				t.Errorf("[Content_Types].xml da jpeg yozuvi yo'q")
 			}
+			// Xira fonli dizaynda (Shisha) har bir rasmning xira nusxasi ham bor.
+			th := themeByID(info.ID)
+			perPhoto := 1
+			if th.fx != nil && th.fx.backdrop != "" {
+				perPhoto = 2
+			}
 
 			total := len(d.Slides) + extraSlides
 			_, coverMedia := checkPictures(t, files, "ppt/slides/slide1.xml")
 			_, closingMedia := checkPictures(t, files, "ppt/slides/slide"+itoa(total)+".xml")
-			if len(coverMedia) != 1 || len(closingMedia) != 1 || coverMedia[0] != closingMedia[0] {
-				t.Errorf("titul va yakuniy slayd bitta rasm faylini ishlatishi kerak: %v %v", coverMedia, closingMedia)
+			// Yakuniy slayd titul rasmini (kollajda — titul rasmlarini) ishlatadi.
+			if len(coverMedia) == 0 || len(closingMedia) == 0 {
+				t.Errorf("titul va yakuniy slaydda rasm bo'lishi kerak: %v %v", coverMedia, closingMedia)
+			}
+			for _, m := range closingMedia {
+				if !slices.Contains(coverMedia, m) {
+					t.Errorf("yakuniy slayddagi %s titulda yo'q: %v %v", m, coverMedia, closingMedia)
+				}
+			}
+			if info.ID != ThemeCollage && len(coverMedia) != perPhoto {
+				t.Errorf("titulda %d ta rasm, kutilgan %d: %v", len(coverMedia), perPhoto, coverMedia)
 			}
 
 			withPhoto := 0
@@ -69,7 +90,7 @@ func TestPhotoThemes(t *testing.T) {
 				n, _ := checkPictures(t, files, "ppt/slides/slide"+itoa(i+2)+".xml")
 				want := 0
 				if SlideTakesPhoto(info.ID, s) {
-					want = 1
+					want = perPhoto
 					withPhoto++
 				}
 				if n != want {
@@ -85,8 +106,8 @@ func TestPhotoThemes(t *testing.T) {
 					media++
 				}
 			}
-			if media != withPhoto+1 {
-				t.Errorf("ppt/media da %d ta fayl, kutilgan %d", media, withPhoto+1)
+			if media != (withPhoto+1)*perPhoto {
+				t.Errorf("ppt/media da %d ta fayl, kutilgan %d", media, (withPhoto+1)*perPhoto)
 			}
 		})
 	}

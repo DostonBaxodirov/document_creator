@@ -8,7 +8,7 @@ package generator
 // orqali har bir dizaynda boshqacha ko'rinadi; ayrim dizaynlar o'z maketiga
 // ham ega (theme.layouts). Har bir dizaynning "imzo" maketlari (signature)
 // AI promptiga uzatiladi — taqdimot tuzilishi dizaynga mos chiqadi.
-// Rasmli dizaynlar — themes_photo.go, tuzilishi boshqacha dizaynlar —
+// Rasmli dizaynlar — themes_photo*.go, tuzilishi boshqacha dizaynlar —
 // themes_extra.go da.
 
 import (
@@ -102,6 +102,8 @@ type theme struct {
 	// photoShape, coverShape — mazmunli slayd va titul rasmi shakli
 	// (PhotoAuto — Design.SlideShape va Design.CoverShape standartlari).
 	photoShape, coverShape PhotoShape
+	// fx — rasmlarga qo'llanadigan effektlar (photofx.go); nil — yo'q.
+	fx *photoFX
 
 	// custom — AI maxsus dizayni uchun variantlar (custom.go); tayyor
 	// dizaynlarda nil.
@@ -128,6 +130,8 @@ type slideInfo struct {
 	// chiziladi: tepadagi bannerli dizaynda (Panorama) va AI maxsus dizaynning
 	// keng maketlarida (photoHeader).
 	banner bool
+	// backdrop — rasmning xira fon nusxasi (theme.fx.backdrop bo'lsa).
+	backdrop *Picture
 }
 
 // Mavzu identifikatorlari.
@@ -152,6 +156,19 @@ const (
 	ThemeBlueprint = "chizma"
 	ThemePastel    = "pastel"
 	ThemePanorama  = "panorama" // rasmli
+
+	// Rasmli dizaynlar: themes_photo_print.go, themes_photo_shape.go,
+	// themes_photo_fx.go.
+	ThemeGallery  = "galereya"
+	ThemeCinema   = "kino"
+	ThemeArch     = "ravoq"
+	ThemeCollage  = "kollaj"
+	ThemeGold     = "oltin"
+	ThemeDuet     = "duet"
+	ThemeGlass    = "shisha"
+	ThemeAlbum    = "albom"
+	ThemeDiagonal = "diagonal"
+	ThemeSlices   = "tilim"
 )
 
 // DefaultTheme — foydalanuvchi tanlamagan bo'lsa ishlatiladigan mavzu.
@@ -162,6 +179,8 @@ var themes = []*theme{
 	journalTheme, natureTheme, oceanTheme, sunsetTheme,
 	strategyTheme, retroTheme, typoTheme, bentoTheme,
 	boardTheme, blueprintTheme, pastelTheme, panoramaTheme,
+	galleryTheme, cinemaTheme, archTheme, collageTheme, goldTheme,
+	duetTheme, glassTheme, albumTheme, diagonalTheme, slicesTheme,
 }
 
 // Structure — dizayn tuzilishi: AI promptini tanlangan dizaynga moslash uchun.
