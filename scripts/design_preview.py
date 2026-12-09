@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Dizayn mavzulari ko'rinishi rasmini (templates/designs.png) yangilaydi.
+"""Dizayn mavzulari ko'rinishi rasmlarini yangilaydi.
 
-Bot taqdimot dizaynini tanlashda shu rasmni yuboradi. Mavzular (themes.go)
-o'zgartirilgandan keyin loyiha ildizidan ishga tushiring:
+Bot taqdimot dizaynini tanlashda shu rasmlarni yuboradi: rasmsiz rejimda
+templates/designs.png, rasmli rejimda templates/designs_photos.png (raqamlar
+bot tugmalaridagi raqamlarga mos — generator.ThemesFor tartibida). Mavzular
+(themes*.go) o'zgartirilgandan keyin loyiha ildizidan ishga tushiring:
 
-    python3 scripts/design_preview.py
-    python3 scripts/design_preview.py --photos   # rasmli dizaynlar haqiqiy AI rasmlar bilan
+    python3 scripts/design_preview.py                  # rasmsiz dizaynlar
+    python3 scripts/design_preview.py --mode photos    # rasmli dizaynlar
+    python3 scripts/design_preview.py --mode photos --photos   # haqiqiy AI rasmlar bilan
+    python3 scripts/design_preview.py --renderer keynote       # macOS: LibreOffice o'rniga Keynote
 
-Talablar: Go, LibreOffice (soffice), poppler-utils (pdftoppm), Pillow.
+Talablar: Go, Pillow va LibreOffice (soffice) + poppler-utils (pdftoppm)
+yoki macOS'da Keynote (--renderer keynote).
 Har bir mavzu uchun titul slayd va ikkita mazmunli slayd olinadi — namunaviy
 taqdimotda (generator.SampleDeck) ular dizaynning imzo maketlari.
 --photos berilsa, rasmli dizaynlar .env dagi kalitlar bilan haqiqiy AI
@@ -23,15 +28,21 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
-OUT = os.path.join("templates", "designs.png")
+OUT = {"plain": os.path.join("templates", "designs.png"),
+       "photos": os.path.join("templates", "designs_photos.png")}
 CONTENT_SLIDES = (3, 5)  # dizaynning imzo maketlari (rasmli dizaynlarda — rasmli kartochkalar)
-COLS = 4  # 16 ta dizayn — 4x4 to'r
+COLS = 4  # 4 ustunli to'r: 11 ta rasmsiz — 4x3, 15 ta rasmli — 4x4
 BG = "#151922"
 CELL_W, COVER_H, GAP, MARGIN, LABEL_H = 760, 428, 12, 32, 64
 
 
 def run(*cmd, **kw):
     return subprocess.run(cmd, check=True, capture_output=True, text=True, **kw).stdout
+
+
+# macOS'da fontconfig (fc-match) bo'lmasa — tizim shriftlari.
+MAC_FONTS = ("/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+             "/Library/Fonts/Arial Bold.ttf")
 
 
 def font(size):
@@ -42,6 +53,9 @@ def font(size):
                 return ImageFont.truetype(path, size)
         except (subprocess.CalledProcessError, OSError):
             continue
+    for path in MAC_FONTS:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
     return ImageFont.load_default()
 
 
@@ -68,27 +82,62 @@ def text_on(color, dark="#0B1120", light="#FFFFFF"):
 PHOTO_SUFFIX = "-ai"  # cmd/preview -photos fayl nomi qo'shimchasi (photoSuffix)
 
 
-def render(tmp, photos=False):
-    lines = run("go", "run", "./cmd/preview", "-out", tmp).strip().splitlines()
+KEYNOTE_EXPORT = """
+with timeout of 300 seconds
+  tell application "Keynote"
+    activate
+    open POSIX file "{src}"
+    repeat 120 times
+      if (count of documents) > 0 then exit repeat
+      delay 0.5
+    end repeat
+    set d to front document
+    export d to POSIX file "{dst}" as slide images with properties {{image format:PNG, skipped slides:false}}
+    close d saving no
+  end tell
+end timeout
+"""
+
+
+def keynote_pages(path, out):
+    """Keynote orqali .pptx slaydlarini PNG ga eksport qiladi (har safar bitta
+    fayl, keyin Keynote yopiladi — aks holda u modal oynada qotib qoladi)."""
+    os.makedirs(out, exist_ok=True)
+    try:
+        run("osascript", "-e", KEYNOTE_EXPORT.format(src=path, dst=out))
+    finally:
+        subprocess.run(["osascript", "-e", 'tell application "Keynote" to quit saving no'], capture_output=True)
+    # Keynote rasmlarni papka nomi bilan nomlaydi: <papka>.001.png ...
+    stem = os.path.basename(out)
+    return lambda n: os.path.join(out, f"{stem}.{n:03d}.png")
+
+
+def render(tmp, mode, photos=False, renderer="soffice"):
+    lines = run("go", "run", "./cmd/preview", "-out", tmp, "-mode", mode).strip().splitlines()
     decks = [line.split("\t") for line in lines]
     if photos:
         # Rasmli dizaynlar haqiqiy AI rasmlar bilan qayta yaratiladi.
-        real = run("go", "run", "./cmd/preview", "-out", tmp, "-photos").strip().splitlines()
+        real = run("go", "run", "./cmd/preview", "-out", tmp, "-mode", mode, "-photos").strip().splitlines()
         by_name = {name: path for path, name in (line.split("\t") for line in real)}
         decks = [[by_name.get(name, path), name] for path, name in decks]
-    run("soffice", f"-env:UserInstallation=file://{tmp}/lo", "--headless",
-        "--convert-to", "pdf", "--outdir", tmp, *[d[0] for d in decks])
+    if renderer == "soffice":
+        run("soffice", f"-env:UserInstallation=file://{tmp}/lo", "--headless",
+            "--convert-to", "pdf", "--outdir", tmp, *[d[0] for d in decks])
     result = []
     for path, name in decks:
         theme = os.path.basename(path)[len("namuna-"):-len(".pptx")]
         if photos:
             theme = theme.removesuffix(PHOTO_SUFFIX)
-        pdf = path[:-len(".pptx")] + ".pdf"
-        pages = []
-        for n in (1, *CONTENT_SLIDES):
-            prefix = os.path.join(tmp, f"{theme}-{n}")
-            run("pdftoppm", "-r", "120", "-png", "-singlefile", "-f", str(n), "-l", str(n), pdf, prefix)
-            pages.append(Image.open(prefix + ".png").convert("RGB"))
+        if renderer == "keynote":
+            page = keynote_pages(path, os.path.join(tmp, f"{theme}-png"))
+        else:
+            pdf = path[:-len(".pptx")] + ".pdf"
+
+            def page(n, pdf=pdf, theme=theme):
+                prefix = os.path.join(tmp, f"{theme}-{n}")
+                run("pdftoppm", "-r", "120", "-png", "-singlefile", "-f", str(n), "-l", str(n), pdf, prefix)
+                return prefix + ".png"
+        pages = [Image.open(page(n)).convert("RGB") for n in (1, *CONTENT_SLIDES)]
         result.append((theme, name, pages))
     return result
 
@@ -125,15 +174,20 @@ def compose(themes, colors):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--mode", choices=("plain", "photos"), default="plain",
+                        help="qaysi rejim galereyasi: plain — rasmsiz (designs.png), photos — rasmli (designs_photos.png)")
     parser.add_argument("--photos", action="store_true",
                         help="rasmli dizaynlarni haqiqiy AI rasmlar bilan chizish (pullik)")
+    parser.add_argument("--renderer", choices=("soffice", "keynote"), default="soffice",
+                        help="slaydlarni rasmga o'girish: LibreOffice yoki macOS Keynote")
     args = parser.parse_args()
     if not os.path.exists("go.mod"):
         sys.exit("Loyiha ildizidan ishga tushiring: python3 scripts/design_preview.py")
+    out = OUT[args.mode]
     with tempfile.TemporaryDirectory() as tmp:
-        img = compose(render(tmp, args.photos), accents())
-    img.save(OUT, optimize=True)
-    print(f"{OUT}: {img.size[0]}x{img.size[1]}")
+        img = compose(render(tmp, args.mode, args.photos, args.renderer), accents())
+    img.save(out, optimize=True)
+    print(f"{out}: {img.size[0]}x{img.size[1]}")
 
 
 if __name__ == "__main__":
