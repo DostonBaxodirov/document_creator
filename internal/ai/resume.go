@@ -59,7 +59,7 @@ Strict output rules:
 - Respond with ONE valid JSON object and nothing else: no markdown fences, no comments, no extra text.
 - Use ONLY the facts given by the candidate. Never invent employers, job titles, dates, degrees, certificates, skills, numbers, percentages or achievements. Keep every number the candidate gave exactly.
 - Write every text field in the content language given in the task, translating the candidate's text when it is written in another language. Keep proper names (people, companies, products, universities, technologies) as they are; transliterate them only when the content language uses a different script (Uzbek Latin ↔ Uzbek Cyrillic, Russian).
-- For Uzbek in the Latin script use the correct letters (o', g', sh, ch); for Uzbek in the Cyrillic script use ў, қ, ғ, ҳ.
+- For Uzbek in the Latin script use the correct letters (o', g', sh, ch); for Uzbek in the Cyrillic script use ў, қ, ғ, ҳ; for German use ä, ö, ü and ß and capitalise all nouns.
 - Plain text only: no markdown, no emojis, no placeholders such as [Company] or XX, no notes to the reader.
 
 How to write:

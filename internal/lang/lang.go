@@ -15,6 +15,7 @@ const (
 	UzCyrl Code = "uz-cyrl" // o'zbek tili, kirill yozuvi
 	Ru     Code = "ru"      // rus tili
 	En     Code = "en"      // ingliz tili
+	De     Code = "de"      // nemis tili
 )
 
 // Labels — fayldagi qotirilgan yozuvlar.
@@ -89,7 +90,7 @@ type ObjLabels struct {
 	Work          string // "MEHNAT FAOLIYATI"
 	// RelativesTitle — ikkinchi sahifa sarlavhasi (fmt, %s — F.I.Sh.):
 	// "%sning yaqin qarindoshlari haqida"; RelativesHeading — uning ostidagi
-	// "MA'LUMOT" (HeadingFirst — rus va ingliz tillarida: avval "СВЕДЕНИЯ",
+	// "MA'LUMOT" (HeadingFirst — rus, ingliz va nemis tillarida: avval "СВЕДЕНИЯ",
 	// so'ng "о близких родственниках ...").
 	RelativesTitle   string
 	RelativesHeading string
@@ -244,6 +245,38 @@ var all = []Info{
 				Job: "Place of work and position", Address: "Place of residence",
 				None: "none", NoParty: "non-partisan", YearOne: "%s", YearRange: "%s–%s", Present: "present",
 				Photo: "3×4 photo", FileName: "Personal_data_sheet",
+			},
+		},
+	},
+	{
+		Code: De, Button: "🇩🇪 Deutsch", Name: "Deutsch",
+		Prompt: "German", OOXML: "de-DE",
+		Labels: Labels{
+			Student: "Verfasst von", Teacher: "Betreut von", Year: "Jahr",
+			Thanks: "Vielen Dank für Ihre Aufmerksamkeit!", Topic: "Thema",
+			Plan: "Gliederung", Introduction: "Einleitung", Conclusion: "Fazit",
+			References: "Literaturverzeichnis", YearFormat: "%s",
+			TitlePresentation: "PRÄSENTATION", TitleIndependent: "SELBSTSTÄNDIGE ARBEIT", TitlePractical: "PRAKTISCHE AUFGABE",
+			TitleReferat: "REFERAT", FigureFormat: "Abbildung %d.",
+			Ministry: "MINISTERIUM FÜR HOCHSCHULBILDUNG, WISSENSCHAFT UND INNOVATIONEN DER REPUBLIK USBEKISTAN",
+			CV: CVLabels{
+				Profile: "Über mich", Experience: "Berufserfahrung", Education: "Ausbildung", Skills: "Kenntnisse",
+				Languages: "Sprachen", Courses: "Zertifikate und Kurse", Contacts: "Kontakt",
+				Phone: "Telefon", Email: "E-Mail", City: "Wohnort", Links: "Links", FileName: "Lebenslauf",
+			},
+			Obj: ObjLabels{
+				Title: "PERSONALBOGEN", BirthDate: "Geburtsdatum:", BirthPlace: "Geburtsort:",
+				Nationality: "Nationalität:", Party: "Parteizugehörigkeit:", Education: "Bildung:", Graduated: "Abschluss an:",
+				Specialty: "Fachrichtung laut Abschluss:", Degree: "Akademischer Grad:", AcademicTitle: "Akademischer Titel:",
+				Languages: "Fremdsprachenkenntnisse:", Military: "Militärischer (Sonder-)Dienstgrad:",
+				Awards:         "Staatliche Auszeichnungen (welche):",
+				Deputy:         "Abgeordnete(r) eines Rates oder Mitglied anderer gewählter Organe (vollständig angeben):",
+				Work:           "BERUFLICHER WERDEGANG",
+				RelativesTitle: "über nahe Angehörige von %s", RelativesHeading: "ANGABEN", HeadingFirst: true,
+				Relation: "Beziehung", Name: "Vor- und Nachname", Birth: "Geburtsjahr, Geburtsort",
+				Job: "Arbeitsstelle und Position", Address: "Wohnort",
+				None: "keine", NoParty: "parteilos", YearOne: "%s", YearRange: "%s–%s", Present: "heute",
+				Photo: "Foto 3×4", FileName: "Personalbogen",
 			},
 		},
 	},

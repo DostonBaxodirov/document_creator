@@ -37,3 +37,13 @@ func TestGetFallsBackToUzbekLatin(t *testing.T) {
 		t.Error(`Find("") topmasligi kerak`)
 	}
 }
+
+func TestGerman(t *testing.T) {
+	l, ok := Find("de")
+	if !ok || l.Code != De || l.Prompt != "German" || l.OOXML != "de-DE" {
+		t.Fatalf("nemis tili topilmadi yoki noto'g'ri: %+v", l)
+	}
+	if l.Labels.Introduction != "Einleitung" || l.Labels.CV.FileName != "Lebenslauf" || l.Labels.Obj.Title != "PERSONALBOGEN" {
+		t.Errorf("nemischa yozuvlar noto'g'ri: %+v", l.Labels)
+	}
+}

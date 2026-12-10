@@ -273,6 +273,12 @@ var objOptionsByLang = map[lang.Code]objOptions{
 		parties:       []string{"UzLiDeP", "PDP", "Milliy Tiklanish DP", "Adolat SDP", "Ecological Party of Uzbekistan"},
 		languages:     []string{"Russian", "English", "Russian, English"},
 	},
+	lang.De: {
+		nationalities: []string{"usbekisch", "russisch", "tadschikisch", "kasachisch", "karakalpakisch", "tatarisch", "kirgisisch", "turkmenisch"},
+		education:     []string{"Hochschulbildung", "unvollendete Hochschulbildung", "mittlere Fachbildung", "Sekundarbildung"},
+		parties:       []string{"UzLiDeP", "VDPU", "DP «Milliy Tiklanish»", "SDP «Adolat»", "Ökologische Partei Usbekistans"},
+		languages:     []string{"Russisch", "Englisch", "Russisch, Englisch"},
+	},
 }
 
 // objOptionsFor hujjat tiliga mos variantlar (noma'lum til — o'zbekcha).

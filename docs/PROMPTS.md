@@ -18,7 +18,7 @@ havola va nima uchun shunday yozilgani izohlangan.
 **Umumiy tamoyillar**
 
 - Promptlar **ingliz tilida** — modellar ko'rsatmalarga inglizcha matnda aniqroq
-  amal qiladi. Kontent tili (o'zbekcha lotin/kirill, ruscha, inglizcha) har bir
+  amal qiladi. Kontent tili (o'zbekcha lotin/kirill, ruscha, inglizcha, nemischa) har bir
   topshiriqda alohida qator bilan beriladi.
 - Javob doim **bitta JSON obyekt** — kod uni o'qiydi, tekshiradi va tozalaydi.
   OpenAI va Gemini'ga (Gemini — OpenAI-mos endpoint orqali) yagona JSON Schema
@@ -301,7 +301,7 @@ Matn: [`prompts/presentation_system.txt`](prompts/presentation_system.txt)
 
 - **"Never invent statistics, quotations, URLs ..."** — akademik ishda eng xavfli xato
   uydirma raqam va manbalar; shuning uchun aniq taqiq.
-- **Til qoidasi** o'zbek lotin (o', g') va kirill (ў, қ, ғ, ҳ) harflarini to'g'ri yozishni
+- **Til qoidasi** o'zbek lotin (o', g') va kirill (ў, қ, ғ, ҳ), nemis (ä, ö, ü, ß, otlar bosh harf bilan) yozuvini to'g'ri yozishni
   eslatadi — modellar ko'pincha o' o'rniga o yoki rus harflarini ishlatadi.
 - **"Write as the author ..." bloki** — matn tayyor ish ko'rinishida bo'lishi uchun: AI
   haqida gap, "tekshirib chiqing" kabi maslahatlar, [Ism] kabi bo'sh joylar va "Albatta,

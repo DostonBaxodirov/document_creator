@@ -16,6 +16,7 @@ import (
 	"telegram-presentation-bot/internal/config"
 	"telegram-presentation-bot/internal/cv"
 	"telegram-presentation-bot/internal/generator"
+	"telegram-presentation-bot/internal/lang"
 	"telegram-presentation-bot/internal/storage"
 )
 
@@ -496,6 +497,21 @@ func TestFormTextsNoAIMention(t *testing.T) {
 		}
 		if strings.Contains(strings.ToLower(txt), "intellekt") {
 			t.Errorf("%s matnida \"sun'iy intellekt\" bor:\n%s", name, txt)
+		}
+	}
+}
+
+// TestObjOptionsCoverAllLanguages — har bir hujjat tili uchun obyektivka
+// tugmalari o'sha tilda (o'zbekcha zaxira variantga tushib qolmasligi kerak).
+func TestObjOptionsCoverAllLanguages(t *testing.T) {
+	for _, l := range lang.All() {
+		o, ok := objOptionsByLang[l.Code]
+		if !ok {
+			t.Errorf("%s: obyektivka variantlari yo'q", l.Code)
+			continue
+		}
+		if len(o.nationalities) == 0 || len(o.education) == 0 || len(o.parties) == 0 || len(o.languages) == 0 {
+			t.Errorf("%s: bo'sh variantlar: %+v", l.Code, o)
 		}
 	}
 }

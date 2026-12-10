@@ -300,7 +300,7 @@ const finalTextRules = `- Write as the author of the work. The text must read as
 // languageRules — kontent tili qoidasi (ikkala tizim promptida). Til
 // foydalanuvchi tanlovi bo'yicha topshiriqda beriladi (languageRule).
 const languageRules = `- Write ALL content in the content language given in the task; if none is given, use the language of the topic. ` +
-	`For Uzbek in the Latin script use the correct letters (o', g', sh, ch); for Uzbek in the Cyrillic script use ў, қ, ғ, ҳ.`
+	`For Uzbek in the Latin script use the correct letters (o', g', sh, ch); for Uzbek in the Cyrillic script use ў, қ, ғ, ҳ; for German use ä, ö, ü and ß and capitalise all nouns.`
 
 // languageRule topshiriqdagi kontent tili qatori (language — inglizcha nom,
 // masalan "Russian"; bo'sh bo'lsa — qator qo'shilmaydi).

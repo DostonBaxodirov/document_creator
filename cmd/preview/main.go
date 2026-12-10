@@ -63,7 +63,7 @@ func main() {
 	out := flag.String("out", "previews", "natija papkasi")
 	only := flag.String("theme", "", "faqat shu mavzu (bo'sh — barchasi)")
 	photos := flag.Bool("photos", false, "haqiqiy AI rasmlar (OpenAI; pullik); berilmasa — namunaviy rasmlar")
-	language := flag.String("lang", "", "yozuvlar tili: uz, uz-cyrl, ru, en (bo'sh — uz)")
+	language := flag.String("lang", "", "yozuvlar tili: uz, uz-cyrl, ru, en, de (bo'sh — uz)")
 	refs := flag.Bool("refs", false, "yakuniy slayddan oldin \"Foydalanilgan adabiyotlar\" slaydi (namunaviy ro'yxat)")
 	docs := flag.Bool("docs", false, "Word dizaynlari namunalari (.docx): tayyor dizaynlar va maxsus dizayn namunalari")
 	cvs := flag.Bool("cv", false, "rezyume dizaynlari va obyektivka namunalari (.docx)")
@@ -106,7 +106,7 @@ func run(tpl, out, only, mode string, photos bool, language string, refs bool) e
 	ctx := context.Background()
 	if language != "" {
 		if _, ok := lang.Find(language); !ok {
-			return fmt.Errorf("-lang noto'g'ri: %q (uz, uz-cyrl, ru yoki en)", language)
+			return fmt.Errorf("-lang noto'g'ri: %q (uz, uz-cyrl, ru, en yoki de)", language)
 		}
 	}
 	if err := os.MkdirAll(out, 0o750); err != nil {
@@ -285,7 +285,7 @@ func runDocs(out string) error {
 func runCV(out, language string) error {
 	if language != "" {
 		if _, ok := lang.Find(language); !ok {
-			return fmt.Errorf("-lang noto'g'ri: %q (uz, uz-cyrl, ru yoki en)", language)
+			return fmt.Errorf("-lang noto'g'ri: %q (uz, uz-cyrl, ru, en yoki de)", language)
 		}
 	}
 	if err := os.MkdirAll(out, 0o750); err != nil {
