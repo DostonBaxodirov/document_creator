@@ -9,7 +9,7 @@ import (
 
 func TestAllLabelsFilled(t *testing.T) {
 	for _, l := range All() {
-		if l.Button == "" || l.Name == "" || l.Prompt == "" || l.OOXML == "" {
+		if l.Button == "" || l.Name == "" || l.Prompt == "" || l.OOXML == "" || l.Flag == "" || l.Uz == "" || l.Native == "" {
 			t.Errorf("%s: asosiy maydonlar bo'sh: %+v", l.Code, l)
 		}
 		v := reflect.ValueOf(l.Labels)
@@ -45,5 +45,38 @@ func TestGerman(t *testing.T) {
 	}
 	if l.Labels.Introduction != "Einleitung" || l.Labels.CV.FileName != "Lebenslauf" || l.Labels.Obj.Title != "PERSONALBOGEN" {
 		t.Errorf("nemischa yozuvlar noto'g'ri: %+v", l.Labels)
+	}
+}
+
+// TestGlossaryTargets — izohli lug'at faqat o'zbekchadan boshqa tillarda:
+// tarjima tillari o'zbekcha (lotin), ruscha va inglizcha, taqdimot tilining
+// o'zidan tashqari.
+func TestGlossaryTargets(t *testing.T) {
+	codes := func(in []Info) []Code {
+		var out []Code
+		for _, l := range in {
+			out = append(out, l.Code)
+		}
+		return out
+	}
+	for code, want := range map[string][]Code{
+		"":        nil,
+		"uz":      nil,
+		"uz-cyrl": nil,
+		"ru":      {UzLatn, En},
+		"en":      {UzLatn, Ru},
+		"de":      {UzLatn, Ru, En},
+	} {
+		if got := codes(GlossaryTargets(code)); !reflect.DeepEqual(got, want) {
+			t.Errorf("GlossaryTargets(%q) = %v, kutilgan %v", code, got, want)
+		}
+	}
+	if l, ok := FindGlossaryTarget("de", "uz"); !ok || l.Code != UzLatn || l.Native != "O'zbekcha" {
+		t.Errorf("FindGlossaryTarget(de, uz) = %+v, %v", l, ok)
+	}
+	for _, c := range [][2]string{{"de", "de"}, {"ru", "ru"}, {"uz", "ru"}, {"de", "uz-cyrl"}, {"de", ""}, {"de", "xx"}} {
+		if _, ok := FindGlossaryTarget(c[0], c[1]); ok {
+			t.Errorf("FindGlossaryTarget(%q, %q) topmasligi kerak", c[0], c[1])
+		}
 	}
 }

@@ -200,6 +200,7 @@ func (h *Handler) Register(b *tele.Bot) {
 	b.Handle(&tele.Btn{Unique: cbWorkType}, h.onWorkType)
 	b.Handle(&tele.Btn{Unique: cbLanguage}, h.onLanguage)
 	b.Handle(&tele.Btn{Unique: cbPhotos}, h.onPhotos)
+	b.Handle(&tele.Btn{Unique: cbGlossary}, h.onGlossary)
 	b.Handle(&tele.Btn{Unique: cbDesign}, h.onDesign)
 	b.Handle(&tele.Btn{Unique: cbTariff}, h.onTariff)
 	b.Handle(&tele.Btn{Unique: cbFormReuse}, h.onFormReuse)

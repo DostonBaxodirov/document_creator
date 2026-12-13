@@ -63,7 +63,8 @@ const (
 	maxMediaBytes    = 35 << 20 // rasmlar umumiy hajmi (Telegram bot fayl chegarasi — 50 MB)
 
 	// extraSlides — AI yozmaydigan slaydlar soni: titul va yakuniy slayd
-	// (adabiyotlar slaydi — Deck.References bo'lsa — bunga kirmaydi).
+	// (lug'at va adabiyotlar slaydlari — Deck.Glossary va Deck.References
+	// bo'lsa — bunga kirmaydi).
 	extraSlides = 2
 )
 
@@ -85,6 +86,13 @@ type Slide struct {
 	// Image — slayd rasmi (faqat rasmli dizaynlarda va rasm qo'yiladigan
 	// slaydlarda chiziladi — SlideTakesPhoto); nil bo'lsa slayd rasmsiz.
 	Image *Picture
+}
+
+// GlossaryEntry — izohli lug'atdagi bitta atama.
+type GlossaryEntry struct {
+	Term        string // taqdimot tilida: "die Digitalisierung"
+	Translation string // tanlangan tilda: "raqamlashtirish"
+	Definition  string // tanlangan tilda qisqa izoh (ixtiyoriy)
 }
 
 // Deck — taqdimotni yaratish uchun barcha ma'lumotlar.
@@ -111,6 +119,14 @@ type Deck struct {
 	// "Foydalanilgan adabiyotlar" slaydi chiziladi (ko'pi bilan
 	// maxReferenceItems ta yozuv).
 	References []string
+	// Glossary — izohli lug'at: slaydlardagi asosiy atamalar (taqdimot
+	// tilida), tarjimasi va qisqa izohi (tanlangan tilda). Bo'sh bo'lmasa,
+	// mazmunli slaydlardan keyin, adabiyotlardan oldin lug'at slaydi chiziladi
+	// (ko'pi bilan maxGlossaryItems ta atama).
+	Glossary []GlossaryEntry
+	// GlossaryPair — lug'at slaydi sarlavhasi ostidagi tillar juftligi:
+	// "Deutsch — O'zbekcha" (bo'sh bo'lishi mumkin).
+	GlossaryPair string
 
 	// backdrops — Shisha kabi dizaynlarda rasmlarning xira fon nusxalari
 	// (manba rasm -> nusxa); Build ichida applyThemeFX to'ldiradi.
@@ -208,10 +224,14 @@ func countPictures(slides []slidePart) int {
 	return len(seen)
 }
 
-// renderDeck barcha slaydlarni (titul, mazmunli, adabiyotlar, yakuniy) XML
-// ko'rinishida chizadi.
+// renderDeck barcha slaydlarni (titul, mazmunli, lug'at, adabiyotlar,
+// yakuniy) XML ko'rinishida chizadi.
 func renderDeck(t *theme, d *Deck) []slidePart {
 	total := len(d.Slides) + extraSlides
+	gloss := capGlossary(d.Glossary)
+	if len(gloss) > 0 {
+		total++
+	}
 	refs := capReferences(d.References)
 	if len(refs) > 0 {
 		total++
@@ -241,12 +261,24 @@ func renderDeck(t *theme, d *Deck) []slidePart {
 		out = append(out, done(c))
 	}
 
-	// Adabiyotlar — rasmsiz oddiy mazmunli slayd ramkasida.
+	// Lug'at va adabiyotlar — rasmsiz oddiy mazmunli slayd ramkasida.
+	num := len(d.Slides) + 2
+	if len(gloss) > 0 {
+		c := newCanvas(paint{})
+		body := t.chrome(t, c, slideInfo{
+			title: d.labels().Glossary, lead: d.GlossaryPair,
+			num: num, total: total,
+			topic: topic, university: uni,
+		})
+		layoutGlossary(t, c, body, gloss)
+		out = append(out, done(c))
+		num++
+	}
 	if len(refs) > 0 {
 		c := newCanvas(paint{})
 		body := t.chrome(t, c, slideInfo{
 			title: d.labels().References,
-			num:   len(d.Slides) + 2, total: total,
+			num:   num, total: total,
 			topic: topic, university: uni,
 		})
 		layoutReferences(t, c, body, refs)

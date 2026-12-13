@@ -35,11 +35,21 @@ import (
 // ro'yxatini ham yozadi va generator yakuniy slayddan oldin "Foydalanilgan
 // adabiyotlar" slaydini chizadi. U so'ralgan slaydlar soniga kiradi — AI bitta
 // mazmunli slaydni kamroq yozadi.
+//
+// Izohli lug'at (Order.Glossary) ham shunday: slaydlar yozilgach AI ularning
+// matnidan asosiy atamalarni tanlab, tarjima va izoh bilan alohida so'rovda
+// yozadi (rasmli taqdimotda — rasmlar chizilishi bilan parallel); generator
+// lug'at slaydini xulosadan keyin, adabiyotlardan oldin chizadi. Lug'at
+// tuzilmasa, taqdimot lug'atsiz chiqadi.
 func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, log *zap.Logger) (*Output, error) {
 	b := s.slides
 	content := b.ContentSlides(o.Volume)
 	extra := o.Volume - content // titul va yakuniy slayd
 	if o.References {
+		content = max(1, content-1)
+	}
+	glossTarget, withGlossary := o.glossaryTarget()
+	if withGlossary {
 		content = max(1, content-1)
 	}
 	li := lang.Get(o.Language)
@@ -99,6 +109,12 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 		}
 		return nil, fmt.Errorf("%w: %w", ErrAI, err)
 	}
+	var glossary <-chan []ai.GlossaryEntry // nil — lug'at so'ralmagan
+	if withGlossary {
+		glossary = startGlossary(ctx, gen, log, ai.GlossaryRequest{
+			Topic: o.Topic, Language: li.Prompt, Target: glossTarget.Prompt, Slides: pres.Slides,
+		})
+	}
 
 	deck := generator.Deck{
 		Topic:       o.Topic,
@@ -141,12 +157,25 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 			return nil, err
 		}
 	}
+	if glossary != nil {
+		entries, err := waitGlossary(ctx, progress, glossary)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			deck.Glossary = append(deck.Glossary, generator.GlossaryEntry{Term: e.Term, Translation: e.Translation, Definition: e.Definition})
+		}
+		deck.GlossaryPair = li.Native + " — " + glossTarget.Native
+	}
 	path, err := b.Build(ctx, deck)
 	if err != nil {
 		return nil, fmt.Errorf("pptx: %w", err)
 	}
 
 	total := len(deck.Slides) + extra // + titul va yakuniy slayd
+	if len(deck.Glossary) > 0 {
+		total++ // lug'at slaydi
+	}
 	if len(deck.References) > 0 {
 		total++ // adabiyotlar slaydi
 	}
@@ -162,11 +191,18 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 	if pics.placed > 0 {
 		caption += fmt.Sprintf(" · 🖼 %d ta rasm", pics.placed)
 	}
+	if len(deck.Glossary) > 0 {
+		caption += " · 📖 lug'at"
+	}
 	summary := fmt.Sprintf("%d ta slayd · %s", total, designName)
 	fields := []zap.Field{zap.Int("slides", total), zap.String("design", o.Design)}
 	if o.References {
 		summary += fmt.Sprintf(" · 📚 %d manba", len(deck.References))
 		fields = append(fields, zap.Int("references", len(deck.References)))
+	}
+	if withGlossary {
+		summary += fmt.Sprintf(" · 📖 %d atama (%s→%s)", len(deck.Glossary), li.Code, glossTarget.Code)
+		fields = append(fields, zap.Int("glossary", len(deck.Glossary)), zap.String("glossary_lang", string(glossTarget.Code)))
 	}
 	if custom {
 		summary += fmt.Sprintf(" · %s, %s:%s", tariff.TextModel, tariff.ImageModel, tariff.ImageQuality)
@@ -191,6 +227,48 @@ func (s *Service) buildSlides(ctx context.Context, progress Progress, o Order, l
 		Summary:   summary,
 		LogFields: fields,
 	}, nil
+}
+
+// startGlossary izohli lug'atni alohida goroutine'da tuzishni boshlaydi
+// (rasmli taqdimotda — rasmlar chizilishi bilan parallel). Natija kanalga
+// bir marta yoziladi; xato bo'lsa — nil (taqdimot lug'atsiz chiqadi).
+func startGlossary(ctx context.Context, gen ContentGenerator, log *zap.Logger, req ai.GlossaryRequest) <-chan []ai.GlossaryEntry {
+	ch := make(chan []ai.GlossaryEntry, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error("panic recovered in glossary", zap.Any("panic", r), zap.ByteString("stack", debug.Stack()))
+				ch <- nil
+			}
+		}()
+		entries, err := gen.GenerateGlossary(ctx, req)
+		if err != nil {
+			if ctx.Err() == nil {
+				log.Warn("AI glossary failed, presentation goes without it", zap.Error(err))
+			}
+			entries = nil
+		}
+		ch <- entries
+	}()
+	return ch
+}
+
+// waitGlossary lug'at tayyor bo'lishini kutadi: hali tuzilayotgan bo'lsa,
+// jarayon xabarida lug'at bosqichi ko'rsatiladi.
+func waitGlossary(ctx context.Context, progress Progress, ch <-chan []ai.GlossaryEntry) ([]ai.GlossaryEntry, error) {
+	select {
+	case entries := <-ch:
+		return entries, nil
+	default:
+	}
+	_, done := progress.Stage(GlossaryStage)
+	defer done()
+	select {
+	case entries := <-ch:
+		return entries, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // picturesInfo — taqdimotga (yoki Word ishga) qo'shilgan rasmlar haqida (log va izoh uchun).

@@ -163,6 +163,10 @@ func goldenPrompts() map[string]string {
 		"presentation_deck_references":    buildDeckPrompt(refsDeck),
 		"presentation_outline_references": buildDeckOutlinePrompt(refsOutline),
 
+		// Izohli lug'at (o'zbekchadan boshqa tildagi taqdimotda, foydalanuvchi so'rasa).
+		"glossary_system": glossarySystemPrompt,
+		"glossary_user":   buildGlossaryPrompt(goldenGlossary()),
+
 		// AI maxsus dizayn.
 		"design_system":     designSystemPrompt,
 		"design_user":       buildDesignPrompt(design),

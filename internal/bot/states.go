@@ -34,6 +34,7 @@ const (
 	StateTeacher      State = "await_teacher"      // tekshiruvchi (o'qituvchi) F.I.Sh.
 	StateRequirements State = "await_requirements" // qo'shimcha talablar (ixtiyoriy)
 	StateReferences   State = "await_references"   // taqdimot: foydalanilgan adabiyotlar kerakmi (ha/yo'q)
+	StateGlossary     State = "await_glossary"     // taqdimot: izohli lug'at kerakmi va qaysi tilda — inline tugmalar (glossary.go)
 	StateConfirm      State = "await_confirm"      // yig'ilgan ma'lumotlarni tasdiqlash
 	StatePayment      State = "await_payment"      // to'lov cheki (rasm) kutilmoqda
 	StateReview       State = "payment_review"     // chek tekshirilmoqda (AI yoki admin)
@@ -43,12 +44,14 @@ const (
 
 // FSM ketma-ketligi:
 //
-//	/start → WorkType → Language → Topic → Volume → [Photos] → [Design → [Tariff]] → Student → University → Teacher → Requirements → [References] → Confirm → Generating → Idle
+//	/start → WorkType → Language → Topic → Volume → [Photos] → [Design → [Tariff]] → Student → University → Teacher → Requirements → [References] → [Glossary] → Confirm → Generating → Idle
 //
 // Photos (rasmli yoki rasmsiz taqdimot; dizaynlar galereyasi shu bo'yicha
 // filtrlanadi) — faqat taqdimotda va rasm xizmati ulangan bo'lsa (photos.go).
 // Tariff qadami faqat "✨ Maxsus dizayn" tanlanganda (custom.go), References
-// (foydalanilgan adabiyotlar slaydi kerakmi) — faqat taqdimotda.
+// (foydalanilgan adabiyotlar slaydi kerakmi) — faqat taqdimotda, Glossary
+// (izohli lug'at kerakmi va qaysi tilda) — faqat o'zbekchadan boshqa tildagi
+// taqdimotda (glossary.go).
 //
 // To'lov yoqilgan bo'lsa (bepul urinishlar hozircha o'chirilgan), tasdiqlashdan keyin:
 //
@@ -56,7 +59,7 @@ const (
 //
 // Design qadami faqat taqdimot uchun. Matnli qadamlar (Topic..Requirements)
 // quyidagi `steps` jadvalida tavsiflangan; WorkType, Language, Photos, Design, Tariff,
-// Confirm va Generating holatlari inline tugmalar orqali boshqariladi.
+// Glossary, Confirm va Generating holatlari inline tugmalar orqali boshqariladi.
 
 // Inline tugmalar uchun callback identifikatorlari (telebot "unique" maydoni).
 const (
@@ -303,6 +306,13 @@ var steps = map[State]step{
 	},
 	StateReferences: {
 		next: StateConfirm,
+		// O'zbekchadan boshqa tildagi taqdimotda keyin izohli lug'at so'raladi.
+		route: func(s *storage.Session) State {
+			if glossaryOffered(s) {
+				return StateGlossary
+			}
+			return StateConfirm
+		},
 		prompt: func(config.LimitsConfig, *storage.Session) string {
 			return "📚 <b>Foydalanilgan adabiyotlar kerakmi?</b>\n\n" +
 				"«Ha» desangiz, yakuniy slayddan oldin alohida slaydda mavzuga oid manbalar ro'yxati " +
@@ -403,6 +413,7 @@ func resetDraft(s *storage.Session) {
 	s.Tariff = ""
 	s.WithReferences = false
 	s.WithPhotos = false
+	s.Glossary = ""
 	s.OrderID = nil
 	s.FeedbackKind = ""
 	s.FeedbackOrderID = nil

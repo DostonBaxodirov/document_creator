@@ -859,3 +859,81 @@ func layoutReferences(t *theme, c *canvas, body rect, refs []string) {
 	t.card(c, card, -1)
 	c.text(t.cardPad(card, padX, padY), textBody{anchor: "ctr", fit: true, minFit: 0.6, paras: paras})
 }
+
+// ---------------------------------------------------------------------------
+// Izohli lug'at
+// ---------------------------------------------------------------------------
+
+// maxGlossaryItems — lug'at slaydidagi atamalar chegarasi (ikki ustunda
+// 4 tadan — hammasi bitta slaydga sig'ishi kerak).
+const maxGlossaryItems = 8
+
+// capGlossary atamasi yoki tarjimasi bo'sh yozuvlarni tashlaydi va
+// ro'yxatni maxGlossaryItems tagacha qisqartiradi.
+func capGlossary(in []GlossaryEntry) []GlossaryEntry {
+	var out []GlossaryEntry
+	for _, e := range in {
+		e.Term, e.Translation, e.Definition = strings.TrimSpace(e.Term), strings.TrimSpace(e.Translation), strings.TrimSpace(e.Definition)
+		if e.Term == "" || e.Translation == "" {
+			continue
+		}
+		out = append(out, e)
+		if len(out) == maxGlossaryItems {
+			break
+		}
+	}
+	return out
+}
+
+// layoutGlossary — izohli lug'at: atamalar ikki ustunda (4 tadan ko'p
+// bo'lmasa — bitta ustunda), har bir ustun alohida kartochkada. Yozuv: qalin
+// atama va tarjimasi, ostida kichikroq izoh. Ikkala ustundagi matn bir xil
+// masshtabda sig'diriladi (joy ko'p bo'lsa biroz kattalashadi); kartochkalar
+// eng baland ustun matnicha, ular va ichidagi matn vertikal markazlangan.
+func layoutGlossary(t *theme, c *canvas, body rect, entries []GlossaryEntry) {
+	n := len(entries)
+	if n == 0 {
+		return
+	}
+	const padX, padY, gapX = 0.4, 0.28, 0.35
+	cols := 1
+	if n > 4 {
+		cols = 2
+	}
+	per := (n + cols - 1) / cols
+	columns := body.cols(cols, gapX)
+	blocks := make([]placed, cols)
+	for k := range blocks {
+		part := entries[k*per : min(n, (k+1)*per)]
+		blocks[k] = placed{t.cardPad(columns[k], padX, padY), textBody{anchor: "ctr", fit: true, minFit: 0.6, paras: t.glossaryParas(part)}}
+	}
+	fitTogether(blocks, growList)
+
+	cardH := min(body.H, contentHeight(blocks)+body.H-blocks[0].r.H)
+	y := body.Y + (body.H-cardH)/2
+	for k, b := range blocks {
+		card := rect{columns[k].X, y, columns[k].W, cardH}
+		t.card(c, card, -1)
+		c.text(t.cardPad(card, padX, padY), b.tb)
+	}
+}
+
+// glossaryParas — lug'at yozuvlari paragraflari: atama (qalin, aksent
+// rangida) — tarjima, ostida izoh.
+func (t *theme) glossaryParas(entries []GlossaryEntry) []para {
+	ps := make([]para, 0, 2*len(entries))
+	for i, e := range entries {
+		head := para{runs: []run{
+			{text: e.Term, size: 17, bold: true, color: t.inkColor(0), font: t.headFont},
+			t.tx(" — "+e.Translation, 17, t.pal.text),
+		}}
+		if i > 0 {
+			head.before = 14
+		}
+		ps = append(ps, head)
+		if e.Definition != "" {
+			ps = append(ps, para{before: 2, lineSp: 1.05, runs: []run{t.tx(e.Definition, 13.5, t.pal.muted)}})
+		}
+	}
+	return ps
+}

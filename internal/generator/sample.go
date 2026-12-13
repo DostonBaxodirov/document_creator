@@ -50,6 +50,21 @@ func SampleReferences() []string {
 	}
 }
 
+// SampleGlossary — namunaviy izohli lug'at (nemischa–o'zbekcha, AI
+// yozadigan kabi) va uning tillar juftligi. Preview (-glossary) va testlar uchun.
+func SampleGlossary() (entries []GlossaryEntry, pair string) {
+	return []GlossaryEntry{
+		{Term: "der Algorithmus", Translation: "algoritm", Definition: "muayyan natijaga olib keladigan aniq va ketma-ket amallar tizimi."},
+		{Term: "das adaptive Lernen", Translation: "moslashuvchan ta'lim", Definition: "o'quvchi natijalariga qarab sur'at va qiyinlik darajasini o'zgartiruvchi yondashuv."},
+		{Term: "der Datenschutz", Translation: "ma'lumotlar himoyasi", Definition: "shaxsiy ma'lumotlarni ruxsatsiz foydalanishdan saqlash choralari majmuasi."},
+		{Term: "die Künstliche Intelligenz", Translation: "sun'iy intellekt", Definition: "inson tafakkuriga xos vazifalarni bajara oladigan kompyuter tizimlari."},
+		{Term: "die Lernplattform", Translation: "o'quv platformasi", Definition: "darslar, topshiriqlar va baholashni bir joyda jamlaydigan onlayn tizim."},
+		{Term: "das maschinelle Lernen", Translation: "mashinali o'qitish", Definition: "tizimning ma'lumotlar asosida o'z-o'zini takomillashtirish usuli."},
+		{Term: "die Medienkompetenz", Translation: "media savodxonlik", Definition: "axborotni tanqidiy baholash va mas'uliyat bilan ishlatish ko'nikmasi."},
+		{Term: "die Personalisierung", Translation: "shaxsiylashtirish", Definition: "ta'lim mazmunini har bir o'quvchining ehtiyoji va qiziqishiga moslashtirish."},
+	}, "Deutsch — O'zbekcha"
+}
+
 // SamplePhotoPrompts — namunaviy taqdimot uchun rasm tavsiflari (inglizcha,
 // AI yozadigan kabi): titul uchun va har bir slayd uchun (SampleDeck(themeID)
 // tartibida). cmd/preview -photos bilan haqiqiy AI rasmlarni sinash uchun.

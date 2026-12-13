@@ -1,0 +1,27 @@
+Topic: "Digitalisierung der Bildung"
+Presentation language: German
+Glossary language: Uzbek (Latin script)
+
+Slides of the presentation:
+"""
+1. Gliederung
+- Grundbegriffe — Was Digitalisierung im Bildungswesen bedeutet
+- Werkzeuge — Lernplattformen und digitale Lehrmittel
+2. Digitale Bildung: Digitale Bildung verbindet Pädagogik und Technologie.
+- Medienkompetenz — Fähigkeit, Medien kritisch und verantwortungsvoll zu nutzen
+- Digitale Bildung ist der gezielte Einsatz digitaler Medien zur Unterstützung des Lehrens und Lernens.
+3. Chancen und Risiken
+- Chancen — flexibles Lernen; individuelle Förderung
+- Risiken — digitale Kluft; Datenschutzprobleme
+4. Zahlen
+- 2019 — DigitalPakt Schule — Programm zur Ausstattung der Schulen
+"""
+
+Compile a glossary of the key terms and keywords of this presentation.
+"entries": 6-8 entries, ordered alphabetically by "term":
+- "term": a subject-specific term or keyword used in the slides, in German, in its dictionary form (nouns in the singular; German nouns with the definite article der, die or das), 1-4 words.
+- "translation": its established equivalent in Uzbek (Latin script), 1-4 words.
+- "definition": what the term means in this topic, in Uzbek (Latin script), 8-16 words; it does not repeat the translation.
+Choose the terms that matter most for understanding the topic and that a student may not know. No proper names, people's names, dates, numbers or everyday words; no duplicates.
+
+JSON shape: {"entries": [{"term": string, "translation": string, "definition": string}]}

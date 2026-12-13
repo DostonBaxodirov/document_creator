@@ -22,6 +22,7 @@ import (
 	"telegram-presentation-bot/internal/cv"
 	"telegram-presentation-bot/internal/generator"
 	"telegram-presentation-bot/internal/images"
+	"telegram-presentation-bot/internal/lang"
 )
 
 // ContentGenerator — matnni yaratuvchi AI servis.
@@ -30,6 +31,7 @@ type ContentGenerator interface {
 	GenerateDocument(ctx context.Context, req ai.DocumentRequest) (*ai.Document, error)
 	GenerateDesign(ctx context.Context, req ai.DesignRequest) (*ai.Design, error)
 	GenerateDocDesign(ctx context.Context, req ai.DesignRequest) (*ai.DocDesign, error)
+	GenerateGlossary(ctx context.Context, req ai.GlossaryRequest) ([]ai.GlossaryEntry, error)
 }
 
 // SlidesBuilder — taqdimot (.pptx) faylini yaratuvchi generator.
@@ -110,6 +112,11 @@ type Order struct {
 	// faqat shu rejimda taklif qilinadi va rasmli narxda hisoblanadi);
 	// maxsus dizaynda rasmlar faqat Photos bo'lsa chiziladi.
 	Photos bool
+	// Glossary — taqdimot oxiridagi izohli lug'at tili (lang kodi: tarjima
+	// va izohlar shu tilda; bo'sh — lug'atsiz). Taqdimot tiliga mos
+	// bo'lmasa (lang.GlossaryTargets) e'tiborsiz qoldiriladi. Lug'at slaydi
+	// Volume ga kiradi.
+	Glossary string
 
 	// Resume yoki Objective — anketa ma'lumotlari (ish turi rezyume yoki
 	// obyektivka bo'lsa). Rezyumeda Design — generator.ResumeTheme*,
@@ -118,6 +125,14 @@ type Order struct {
 	Objective *cv.Objective
 	// Photo — anketa rasmi (bot Telegram'dan yuklab beradi; bo'sh — rasmsiz).
 	Photo []byte
+}
+
+// glossaryTarget izohli lug'at tili: so'ralgan va taqdimot tiliga mos bo'lsa.
+func (o Order) glossaryTarget() (lang.Info, bool) {
+	if o.WorkType != ai.WorkPresentation || o.Glossary == "" {
+		return lang.Info{}, false
+	}
+	return lang.FindGlossaryTarget(o.Language, o.Glossary)
 }
 
 // custom buyurtma maxsus dizaynda ekanini bildiradi.

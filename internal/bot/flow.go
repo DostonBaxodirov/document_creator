@@ -184,6 +184,8 @@ func (h *Handler) onText(c tele.Context) error {
 		return c.Send(msgPressButton, languageKeyboard())
 	case StatePhotos:
 		return c.Send(msgPhotosHint, h.photosKeyboard(s))
+	case StateGlossary:
+		return c.Send(msgGlossaryHint, glossaryKeyboard(s))
 	case StateDesign:
 		return c.Send(msgDesignHint, h.designKeyboardFor(s))
 	case StateTariff:
@@ -240,6 +242,17 @@ func (h *Handler) onText(c tele.Context) error {
 			return err
 		}
 		return h.askPhotos(c, s)
+	case StateGlossary:
+		// Adabiyotlar javobi tugmalari (reply klaviatura) olib tashlanadi —
+		// lug'at savoli inline tugmalar bilan.
+		refs := "kerak emas"
+		if s.WithReferences {
+			refs = "kerak"
+		}
+		if err := c.Send("👌 Foydalanilgan adabiyotlar: <b>"+refs+"</b>", removeKeyboard()); err != nil {
+			return err
+		}
+		return h.askGlossary(c, s)
 	case StateConfirm:
 		if err := c.Send("👌 Ma'lumotlar qabul qilindi.", removeKeyboard()); err != nil {
 			return err
@@ -623,6 +636,9 @@ func orderDetails(s *storage.Session, maxRequirements int) string {
 			refs = "✅ kerak"
 		}
 		format += "\n📚 <b>Foydalanilgan adabiyotlar:</b> " + refs
+		if glossaryOffered(s) {
+			format += "\n📖 <b>Atamalar lug'ati:</b> " + glossaryChoice(s)
+		}
 	}
 	text := fmt.Sprintf("📌 <b>Ish turi:</b> %s\n"+
 		"🌐 <b>Til:</b> %s\n"+

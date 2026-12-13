@@ -25,6 +25,8 @@ type Labels struct {
 	Year    string // "Yil"
 	Thanks  string // yakuniy slayd: "E'tiboringiz uchun rahmat!"
 	Topic   string // hujjat titulida mavzu oldidagi yozuv: "Mavzu"
+	// Glossary — taqdimotdagi izohli lug'at slaydi sarlavhasi: "Glossar".
+	Glossary string
 
 	// Hujjat bo'limlari (reja ichida — shu ko'rinishda, sarlavhada — katta harflar bilan).
 	Plan         string
@@ -116,6 +118,14 @@ type Info struct {
 	Name   string // foydalanuvchiga ko'rinadigan nom (xulosada)
 	Prompt string // AI promptidagi inglizcha nom
 	OOXML  string // Word/PowerPoint imlo tekshiruvi tili
+	// Flag — til bayrog'i (lug'at juftligi tugmalarida: "🇩🇪→🇺🇿").
+	Flag string
+	// Uz — tilning botdagi o'zbekcha nomi, kichik harf bilan: "nemischa"
+	// (lug'at juftligi: "Nemischa–o'zbekcha").
+	Uz string
+	// Native — tilning o'z tilidagi nomi: "Deutsch" (lug'at slaydidagi
+	// juftlik yozuvi: "Deutsch — O'zbekcha").
+	Native string
 	Labels Labels
 }
 
@@ -123,9 +133,10 @@ var all = []Info{
 	{
 		Code: UzLatn, Button: "🇺🇿 O'zbekcha (lotin)", Name: "O'zbekcha (lotin)",
 		Prompt: "Uzbek (Latin script)", OOXML: "uz-Latn-UZ",
+		Flag: "🇺🇿", Uz: "o'zbekcha", Native: "O'zbekcha",
 		Labels: Labels{
 			Student: "Bajardi", Teacher: "Tekshirdi", Year: "Yil",
-			Thanks: "E'tiboringiz uchun rahmat!", Topic: "Mavzu",
+			Thanks: "E'tiboringiz uchun rahmat!", Topic: "Mavzu", Glossary: "Atamalar lug'ati",
 			Plan: "Reja", Introduction: "Kirish", Conclusion: "Xulosa",
 			References: "Foydalanilgan adabiyotlar", YearFormat: "%s-yil",
 			TitlePresentation: "TAQDIMOT", TitleIndependent: "MUSTAQIL ISH", TitlePractical: "AMALIY TOPSHIRIQ",
@@ -155,9 +166,10 @@ var all = []Info{
 	{
 		Code: UzCyrl, Button: "🇺🇿 Ўзбекча (кирилл)", Name: "Ўзбекча (кирилл)",
 		Prompt: "Uzbek (Cyrillic script)", OOXML: "uz-Cyrl-UZ",
+		Flag: "🇺🇿", Uz: "o'zbekcha (kirill)", Native: "Ўзбекча",
 		Labels: Labels{
 			Student: "Бажарди", Teacher: "Текширди", Year: "Йил",
-			Thanks: "Эътиборингиз учун раҳмат!", Topic: "Мавзу",
+			Thanks: "Эътиборингиз учун раҳмат!", Topic: "Мавзу", Glossary: "Атамалар луғати",
 			Plan: "Режа", Introduction: "Кириш", Conclusion: "Хулоса",
 			References: "Фойдаланилган адабиётлар", YearFormat: "%s йил",
 			TitlePresentation: "ТАҚДИМОТ", TitleIndependent: "МУСТАҚИЛ ИШ", TitlePractical: "АМАЛИЙ ТОПШИРИҚ",
@@ -187,9 +199,10 @@ var all = []Info{
 	{
 		Code: Ru, Button: "🇷🇺 Русский", Name: "Русский",
 		Prompt: "Russian", OOXML: "ru-RU",
+		Flag: "🇷🇺", Uz: "ruscha", Native: "Русский",
 		Labels: Labels{
 			Student: "Выполнил(а)", Teacher: "Проверил(а)", Year: "Год",
-			Thanks: "Спасибо за внимание!", Topic: "Тема",
+			Thanks: "Спасибо за внимание!", Topic: "Тема", Glossary: "Глоссарий",
 			Plan: "План", Introduction: "Введение", Conclusion: "Заключение",
 			References: "Список использованной литературы", YearFormat: "%s г.",
 			TitlePresentation: "ПРЕЗЕНТАЦИЯ", TitleIndependent: "САМОСТОЯТЕЛЬНАЯ РАБОТА", TitlePractical: "ПРАКТИЧЕСКОЕ ЗАДАНИЕ",
@@ -219,9 +232,10 @@ var all = []Info{
 	{
 		Code: En, Button: "🇬🇧 English", Name: "English",
 		Prompt: "English", OOXML: "en-US",
+		Flag: "🇬🇧", Uz: "inglizcha", Native: "English",
 		Labels: Labels{
 			Student: "Prepared by", Teacher: "Supervisor", Year: "Year",
-			Thanks: "Thank you for your attention!", Topic: "Topic",
+			Thanks: "Thank you for your attention!", Topic: "Topic", Glossary: "Glossary",
 			Plan: "Outline", Introduction: "Introduction", Conclusion: "Conclusion",
 			References: "References", YearFormat: "%s",
 			TitlePresentation: "PRESENTATION", TitleIndependent: "INDEPENDENT STUDY", TitlePractical: "PRACTICAL ASSIGNMENT",
@@ -251,9 +265,10 @@ var all = []Info{
 	{
 		Code: De, Button: "🇩🇪 Deutsch", Name: "Deutsch",
 		Prompt: "German", OOXML: "de-DE",
+		Flag: "🇩🇪", Uz: "nemischa", Native: "Deutsch",
 		Labels: Labels{
 			Student: "Verfasst von", Teacher: "Betreut von", Year: "Jahr",
-			Thanks: "Vielen Dank für Ihre Aufmerksamkeit!", Topic: "Thema",
+			Thanks: "Vielen Dank für Ihre Aufmerksamkeit!", Topic: "Thema", Glossary: "Glossar",
 			Plan: "Gliederung", Introduction: "Einleitung", Conclusion: "Fazit",
 			References: "Literaturverzeichnis", YearFormat: "%s",
 			TitlePresentation: "PRÄSENTATION", TitleIndependent: "SELBSTSTÄNDIGE ARBEIT", TitlePractical: "PRAKTISCHE AUFGABE",
@@ -294,6 +309,39 @@ func Find(code string) (Info, bool) {
 	for _, l := range all {
 		if string(l.Code) == code {
 			return l, true
+		}
+	}
+	return Info{}, false
+}
+
+// glossaryTargets — izohli lug'atda tarjima va izohlar yoziladigan tillar
+// (tugmalar tartibida). Kirill o'zbekcha hozircha taklif qilinmaydi.
+var glossaryTargets = []Code{UzLatn, Ru, En}
+
+// GlossaryTargets taqdimot tiliga mos izohli lug'at tillarini qaytaradi:
+// tarjima va izohlar shu tillardan birida yoziladi. O'zbekcha (lotin yoki
+// kirill) taqdimotga lug'at taklif qilinmaydi — nil; boshqa tillarda
+// taqdimot tilining o'zi ro'yxatga kirmaydi.
+func GlossaryTargets(code string) []Info {
+	l := Get(code)
+	if l.Code == UzLatn || l.Code == UzCyrl {
+		return nil
+	}
+	var out []Info
+	for _, c := range glossaryTargets {
+		if c != l.Code {
+			out = append(out, Get(string(c)))
+		}
+	}
+	return out
+}
+
+// FindGlossaryTarget target taqdimot tiliga (code) mos lug'at tili bo'lsa,
+// uning ma'lumotini qaytaradi.
+func FindGlossaryTarget(code, target string) (Info, bool) {
+	for _, t := range GlossaryTargets(code) {
+		if string(t.Code) == target {
+			return t, true
 		}
 	}
 	return Info{}, false

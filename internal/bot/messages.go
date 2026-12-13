@@ -31,6 +31,9 @@ const (
 	msgDesignHint = "👇 Iltimos, quyidagi tugmalardan biri bilan dizaynni tanlang."
 	msgPhotosHint = "👇 Iltimos, quyidagi tugmalardan biri bilan taqdimot turini tanlang: rasmli yoki rasmsiz."
 	msgNoPhotos   = "Rasmli taqdimot hozircha mavjud emas — rasmsiz turini tanlang."
+
+	msgGlossaryHint = "👇 Iltimos, quyidagi tugmalardan biri bilan lug'at tilini tanlang yoki «Kerak emas» tugmasini bosing."
+
 	msgChooseLang = "🌐 <b>Ish qaysi tilda yozilsin?</b>\n\n<i>Matn, titul varaq va sarlavhalar shu tilda bo'ladi.</i>"
 
 	msgChooseLangResume = "🌐 <b>Rezyume qaysi tilda bo'lsin?</b>\n\n" +

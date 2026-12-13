@@ -85,6 +85,12 @@ type Session struct {
 	// rasmlar faqat shu rejimda chiziladi). Har bir yangi buyurtmada
 	// tozalanadi. Ustun 00008 migratsiyasida qo'shilgan.
 	WithPhotos bool `gorm:"not null;default:false"`
+
+	// Glossary — taqdimot oxiridagi izohli lug'at tili (lang.Code: tarjima
+	// va izohlar shu tilda; bo'sh — lug'atsiz). Faqat o'zbekchadan boshqa
+	// tildagi taqdimotda so'raladi (lang.GlossaryTargets). Har bir yangi
+	// buyurtmada tozalanadi. Ustun 00009 migratsiyasida qo'shilgan.
+	Glossary string `gorm:"size:16"`
 }
 
 // SessionRepository sessiyalarni PostgreSQL da saqlaydi.

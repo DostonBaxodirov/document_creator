@@ -186,6 +186,7 @@ func orderOf(s *storage.Session) generation.Order {
 		Volume:       s.Volume,
 		References:   s.WithReferences,
 		Photos:       s.WithPhotos,
+		Glossary:     s.Glossary,
 	}
 	switch ai.WorkType(s.WorkType) {
 	case ai.WorkResume:

@@ -32,6 +32,9 @@ var (
 	DocImageStage = Stage{Icon: "🖼", First: "Rasmlar chizilmoqda...", Writing: "Rasmlar chizilmoqda...", Last: "Hujjat tayyorlanmoqda..."}
 	// ResumeStage — rezyume matnini AI tahrirlash bosqichi.
 	ResumeStage = Stage{Icon: "✍️", First: "Rezyume matni tahrirlanmoqda...", Writing: "Rezyume matni tahrirlanmoqda...", Last: "Fayl tayyorlanmoqda..."}
+	// GlossaryStage — izohli lug'atni tuzish bosqichi (slaydlar matni
+	// tayyor bo'lgach; rasmli taqdimotda rasmlar bilan parallel).
+	GlossaryStage = Stage{Icon: "📖", First: "Atamalar lug'ati tuzilmoqda...", Writing: "Atamalar lug'ati tuzilmoqda...", Last: "Lug'at tayyor"}
 	// DesignStage — dizayn konsepsiyasini yaratish bosqichi.
 	DesignStage = Stage{Icon: "🎨", First: "Mavzuga mos dizayn yaratilmoqda...", Writing: "Dizayn yaratilmoqda...", Last: "Dizayn tayyor"}
 )

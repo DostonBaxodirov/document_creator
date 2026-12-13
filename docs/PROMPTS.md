@@ -331,6 +331,33 @@ olib tashlaydi.
 Matn: [`prompts/presentation_deck_references.txt`](prompts/presentation_deck_references.txt),
 [`prompts/presentation_outline_references.txt`](prompts/presentation_outline_references.txt)
 
+### 5.4. Izohli lug'at (o'zbekchadan boshqa tildagi taqdimotda, foydalanuvchi so'rasa)
+
+Fayl: `internal/ai/glossary.go`. Taqdimot ruscha, inglizcha yoki nemischa bo'lsa, bot
+adabiyotlar savolidan keyin «Atamalar lug'ati kerakmi?» deb so'raydi. Javob tugmalari
+til juftliklari («🇩🇪→🇺🇿 Nemischa–o'zbekcha», «🇩🇪→🇷🇺 Nemischa–ruscha»,
+«🇩🇪→🇬🇧 Nemischa–inglizcha») va «❌ Kerak emas». Tarjima tillari o'zbekcha (lotin),
+ruscha va inglizcha bo'lib, taqdimot tilining o'zi ro'yxatga kirmaydi (`lang.GlossaryTargets`).
+
+Lug'at slaydlar yozilib bo'lgach **alohida kichik so'rov** bilan tuziladi. Unga mavzu,
+ikkala til va tayyor slaydlar matni (sarlavha, kirish gapi, elementlar, asosiy fikr)
+beriladi. Shu tufayli atamalar aynan slaydlardan olinadi, taqdimot promptlari esa
+o'zgarmaydi. Rasmli taqdimotda so'rov rasmlar chizilishi bilan parallel ketadi.
+
+AI 6–8 ta yozuv qaytaradi: `term` (taqdimot tilida, lug'at shaklida; nemis otlari
+artikl bilan: *die Digitalisierung*), `translation` (tanlangan tildagi o'rnashgan
+atama) va `definition` (tanlangan tilda 8–16 so'zli izoh). Kod bo'sh, takroriy va
+xizmat iborali yozuvlarni tashlaydi. Atamalar 6 tadan kam bo'lsa, bir marta qayta
+so'raladi. AI xato bersa, taqdimot lug'atsiz chiqadi.
+
+Slaydni generator chizadi: u xulosadan keyin, adabiyotlardan oldin turadi. Sarlavha
+taqdimot tilida bo'ladi (Glossar / Глоссарий / Glossary), ostida «Deutsch — O'zbekcha»
+kabi juftlik yozuvi, atamalar esa ikki ustunda joylashadi. Slayd buyurtma qilingan
+slaydlar soniga kiradi.
+
+Matn: [`prompts/glossary_system.txt`](prompts/glossary_system.txt),
+[`prompts/glossary_user.txt`](prompts/glossary_user.txt)
+
 ---
 
 ## 6. Mustaqil ish va amaliy topshiriq
